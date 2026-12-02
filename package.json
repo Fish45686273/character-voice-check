@@ -1,0 +1,11 @@
+{
+  "name": "voice-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "角色语言体检台 — 给中文网文作者的角色语言区分度工具",
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "serve": "node scripts/serve.js"
+  }
+}

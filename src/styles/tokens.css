@@ -1,0 +1,229 @@
+/* 主题：墨、宣纸、校样朱批。纸质书为默认，夜间墨色可切换。
+   所有组件只用语义变量，换肤不动组件规则。 */
+
+:root {
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  --rail-w: 64px;
+  --library-w: 264px;
+  --inspector-w: 344px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-drop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-serif: "Songti SC", "SimSun", "Noto Serif SC", Georgia, serif;
+
+  --density: 1;
+  --grain: 0.5;
+  --laid: 1;
+
+  --grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --fiber-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.55' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+
+/* ── 纸质书（默认） ── */
+:root, :root[data-theme="paper"] {
+  --bg: #EBE2CE;
+  --bg-stain-a: rgba(196, 158, 96, 0.20);
+  --bg-stain-b: rgba(150, 124, 82, 0.16);
+  --bg-vignette: rgba(120, 96, 58, 0.13);
+
+  --surface-1: #E3D8C0;
+  --surface-2: #F4EEDF;
+  --surface-3: #FAF6EA;
+  --surface-sunken: #DDD1B6;
+
+  --grad-card-a: #F7F2E4;
+  --grad-card-b: #EFE7D4;
+  --grad-ctl-a: #FBF7EC;
+  --grad-ctl-b: #EDE5D2;
+  --grad-tab-a: rgba(255, 253, 246, 0.92);
+  --grad-tab-b: rgba(240, 233, 216, 0.86);
+
+  --text: #23201A;
+  --text-dim: #4E483C;
+  --text-faint: #6B6456;
+
+  --cinnabar: #BA312D;
+  --cinnabar-lit: #D8443E;
+  --btn-a: #CB403A;
+  --btn-b: #A82A26;
+  --indigo: #2C55AE;
+  --amber: #8D5A09;
+  --bamboo: #2A7038;
+  --violet: #7233B5;
+  --cyan: #0E6E80;
+
+  --line: rgba(35, 32, 26, 0.13);
+  --line-strong: rgba(35, 32, 26, 0.22);
+  --hi: rgba(255, 253, 245, 0.85);
+  --lo: rgba(120, 98, 60, 0.16);
+  --shadow-key: rgba(96, 76, 42, 0.20);
+  --shadow-soft: rgba(96, 76, 42, 0.16);
+
+  --glass-bg: rgba(247, 242, 230, 0.72);
+  --glass-solid: rgba(243, 237, 224, 0.97);
+  --scrim: rgba(58, 46, 26, 0.42);
+
+  --grain-blend: multiply;
+  --grain-alpha: 0.20;
+  --laid-line: rgba(140, 116, 74, 0.028);
+  --manuscript-bg: #FBF7EC;
+  --manuscript-text: #1F1C16;
+  --on-accent: #FFF8F0;
+}
+
+/* ── 夜间墨色 ── */
+:root[data-theme="ink"] {
+  --bg: #0B0E14;
+  --bg-stain-a: rgba(229, 72, 77, 0.07);
+  --bg-stain-b: rgba(76, 126, 243, 0.09);
+  --bg-vignette: rgba(0, 0, 0, 0.35);
+
+  --surface-1: #12161F;
+  --surface-2: #1A1F2B;
+  --surface-3: #232936;
+  --surface-sunken: #0E121A;
+
+  --grad-card-a: #1D222E;
+  --grad-card-b: #171C26;
+  --grad-ctl-a: #2C3342;
+  --grad-ctl-b: #232936;
+  --grad-tab-a: rgba(60, 69, 88, 0.72);
+  --grad-tab-b: rgba(35, 41, 54, 0.62);
+
+  --text: #F2EDE3;
+  --text-dim: #A8A296;
+  --text-faint: #8A877C;
+
+  --cinnabar: #E75358;
+  --cinnabar-lit: #F0575C;
+  --btn-a: #CA494D;
+  --btn-b: #A8353A;
+  --indigo: #5081F3;
+  --amber: #F5A524;
+  --bamboo: #3FB950;
+  --violet: #AD5FF7;
+  --cyan: #22D3EE;
+
+  --line: rgba(242, 237, 227, 0.09);
+  --line-strong: rgba(242, 237, 227, 0.18);
+  --hi: rgba(242, 237, 227, 0.14);
+  --lo: rgba(0, 0, 0, 0.30);
+  --shadow-key: rgba(0, 0, 0, 0.34);
+  --shadow-soft: rgba(0, 0, 0, 0.45);
+
+  --glass-bg: rgba(26, 31, 43, 0.62);
+  --glass-solid: rgba(26, 31, 43, 0.94);
+  --scrim: rgba(8, 10, 15, 0.72);
+
+  --grain-blend: overlay;
+  --grain-alpha: 0.05;
+  --laid-line: rgba(242, 237, 227, 0.018);
+  --manuscript-bg: #F2EDE3;
+  --manuscript-text: #1A1712;
+  --on-accent: #FFFFFF;
+}
+
+* { box-sizing: border-box; }
+
+/* .btn 等组件设了 display，会盖掉 UA 的 [hidden]{display:none}，必须显式兜住 */
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; }
+
+body {
+  position: relative;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 720px at 12% -8%, var(--bg-stain-a), transparent 60%),
+    radial-gradient(900px 680px at 106% 110%, var(--bg-stain-b), transparent 58%),
+    radial-gradient(1400px 1000px at 50% 50%, transparent 52%, var(--bg-vignette));
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 320ms var(--ease-out), color 320ms var(--ease-out);
+}
+
+/* 纸纤维 + 颗粒：静态图块平铺，不用实时滤镜，WebView 也扛得住 */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--fiber-tile), var(--grain-tile);
+  background-size: 220px 220px, 160px 160px;
+  mix-blend-mode: var(--grain-blend);
+  opacity: calc(var(--grain-alpha) * var(--grain));
+}
+
+/* 帘纹：宣纸的横向暗纹 */
+body::after {
+  content: "";
+  position: fixed; inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg, var(--laid-line) 0 1px, transparent 1px 7px);
+  opacity: var(--laid);
+}
+
+.app, .scrim, .drawer, .toasts { position: relative; z-index: 1; }
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--line);
+}
+@media (hover: none), (max-width: 767px) {
+  .glass { background: var(--glass-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-solid); }
+}
+
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--r-pill);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--cinnabar); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; border-radius: var(--r-sm); }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+h1 { font-size: 22px; }
+h2 { font-size: 16px; }
+h3 { font-size: 13px; }
+
+.muted { color: var(--text-dim); }
+.faint { color: var(--text-faint); }
+.tiny { font-size: 12px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

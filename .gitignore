@@ -1,0 +1,11 @@
+.env
+/data/
+*.db
+__pycache__/
+*.pyc
+node_modules/
+.qoder-office-xlsx-locks/
+*.xlsx
+
+# 已被 ui-spec-p0.md 取代的初稿
+ui-prompt.md

@@ -4,16 +4,11 @@ import { blindTest, SEPARATION_THRESHOLD, CONFIDENCE_THRESHOLD } from '../../cor
 
 const EPS = 0.04;
 
-function heat(d) {
+// 热力分五档，色阶与文字色都交给 CSS 变量，两个主题各有一套：
+// 对比越强 = 越危险。用明度差而非色相区分，色弱也能读。
+function heatStep(d) {
   const t = Math.max(0, Math.min(1, d / 0.5));
-  // 图表用固定深色，保证两种主题下白字都可读，且靠明度也能区分
-  const stops = [[176, 42, 38], [150, 96, 12], [34, 96, 52]];
-  const seg = t < 0.5 ? 0 : 1;
-  const k = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
-  const a = stops[seg];
-  const b = stops[seg + 1];
-  const c = a.map((v, i) => Math.round(v + (b[i] - v) * k));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
+  return 1 + Math.min(4, Math.floor(t * 5));
 }
 
 export function renderCompare(ctx) {
@@ -72,7 +67,7 @@ function renderFingerprintTable(usable) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-title' },
       h('h3', {}, '并排语言指纹'),
-      h('span', { class: 'badge badge-warn' }, '琥珀 = 有角色重合')),
+      h('span', { class: 'badge badge-wash' }, '底纹加粗 = 有角色重合')),
     h('div', { class: 'table-wrap' }, h('table', { class: 'grid' }, h('thead', {}, head), h('tbody', {}, body)))
   );
 }
@@ -89,10 +84,11 @@ function renderMatrix(analysis, usable) {
     cells.push(h('div', { class: 'matrix-head' }, row.name.slice(0, 2)));
     usable.forEach((col, j) => {
       const self = i === j;
+      const step = heatStep(grid[i][j]);
       cells.push(h('div', {
         class: 'matrix-cell',
         dataset: { self: String(self) },
-        style: self ? {} : { background: heat(grid[i][j]) },
+        style: self ? {} : { background: `var(--heat-${step})`, color: `var(--heat-${step}-fg)` },
         title: self ? row.name : `${row.name} ↔ ${col.name}：${grid[i][j].toFixed(3)}`,
       }, self ? '—' : grid[i][j].toFixed(2)));
     });
@@ -111,7 +107,7 @@ function renderMatrix(analysis, usable) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-title' },
       h('h3', {}, '混淆矩阵'),
-      h('span', { class: 'tiny faint' }, '朱砂=危险 · 琥珀=可疑 · 竹青=清晰')),
+      h('span', { class: 'tiny faint' }, '格内对比越强 = 越危险')),
     h('div', { class: 'stack' },
       analysis.matrix.top.map((p, i) => h('div', { class: 'rank-row' },
         h('span', { class: 'rank-no' }, String(i + 1)),

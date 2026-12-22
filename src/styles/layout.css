@@ -10,24 +10,24 @@
   position: relative;
   display: flex; flex-direction: column; align-items: center;
   gap: 6px; padding: 14px 0;
-  background-color: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  background-color: var(--surface-1);
   border-right: 1px solid var(--line);
 }
 .rail-brand {
-  width: 36px; height: 36px;
+  width: 38px; height: 38px;
   display: grid; place-items: center;
-  border: 0; cursor: pointer;
+  border: 1px solid transparent; cursor: pointer; padding: 0;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 150ms var(--ease-out), filter 150ms var(--ease-out);
+  transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out);
   border-radius: var(--r-md);
-  background-image: linear-gradient(150deg, var(--cinnabar-lit), var(--cinnabar));
-  color: var(--on-accent);
-  font-size: 15px; font-weight: 700;
+  background-color: var(--inverse-bg);
+  color: var(--inverse-fg);
   margin-bottom: 10px; flex: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 10px -3px color-mix(in srgb, var(--cinnabar) 60%, transparent);
 }
-.rail-brand:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.rail-brand:hover { transform: translateY(-1px); border-color: var(--cinnabar-lit); }
 .rail-brand:active { transform: scale(0.93); }
+.rail-brand svg { display: block; }
+
 .rail-items { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .rail-btn {
   position: relative; z-index: 1;
@@ -43,46 +43,42 @@
 .rail-btn:hover { color: var(--text); }
 .rail-btn:active { transform: scale(0.90); }
 
+/* 选中指示器：青绿细线 + 极淡底，动效全部交给 capsule.js 的 transform */
 .capsule {
   position: absolute; z-index: 0; left: 0; top: 0;
   width: 44px; height: 44px;
   transform-origin: 0 0;
   border-radius: var(--r-md);
-  background-image: linear-gradient(180deg, var(--grad-tab-a), var(--grad-tab-b));
-  background-color: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--line-strong);
-  box-shadow:
-    inset 0 1px 0 var(--hi),
-    inset 0 -1px 0 var(--lo),
-    0 2px 6px -2px var(--shadow-key),
-    0 0 18px -3px color-mix(in srgb, var(--cinnabar) 40%, transparent);
+  background-color: color-mix(in srgb, var(--cinnabar-lit) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cinnabar-lit) 42%, transparent);
   pointer-events: none;
 }
-@media (hover: none), (max-width: 767px) {
-  .capsule { backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--surface-3); }
+.capsule::after {
+  content: "";
+  position: absolute; left: -1px; top: 10px; bottom: 10px; width: 2px;
+  border-radius: 2px;
+  background-color: var(--cinnabar-lit);
 }
 
 /* ── 角色库栏 ── */
 .library {
   display: flex; flex-direction: column; min-height: 0;
-  background-color: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  background-color: var(--surface-1);
   border-right: 1px solid var(--line);
 }
-.library-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.library-head { padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
 .library-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
 .section-label {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 6px 6px;
-  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 11px; letter-spacing: 0.08em;
   color: var(--text-faint);
 }
 .onstage-block {
-  margin-top: 10px; padding: 8px;
+  margin-top: 12px; padding: 8px;
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--indigo) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--indigo) 22%, transparent);
+  background-color: color-mix(in srgb, var(--cinnabar-lit) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cinnabar-lit) 26%, transparent);
 }
 .library-foot { padding: 10px; border-top: 1px solid var(--line); }
 
@@ -90,26 +86,25 @@
 .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .stage-head {
   display: flex; align-items: center; gap: 12px;
-  padding: calc(14px * var(--density)) 20px;
+  padding: calc(16px * var(--density)) 24px;
   border-bottom: 1px solid var(--line);
-  background-color: color-mix(in srgb, var(--surface-1) 45%, transparent);
 }
 .stage-head-meta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
-.stage-body { flex: 1; min-height: 0; overflow-y: auto; padding: calc(20px * var(--density)); }
+.stage-body { flex: 1; min-height: 0; overflow-y: auto; padding: calc(24px * var(--density)); }
 .stage-foot {
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
-  background-color: color-mix(in srgb, var(--surface-1) 45%, transparent);
+  background-color: var(--surface-1);
 }
 
 /* ── 右检查栏 ── */
 .inspector {
   display: flex; flex-direction: column; min-height: 0;
-  background-color: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  background-color: var(--surface-1);
   border-left: 1px solid var(--line);
 }
-.inspector-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.inspector-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.inspector-head { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.inspector-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
 
 .dock { display: none; }
 
@@ -123,6 +118,10 @@
   transition: opacity 240ms var(--ease-out);
 }
 .scrim[data-open="true"] { opacity: 1; pointer-events: auto; }
+/* 触摸 / 窄屏降级：全屏 backdrop-filter 在安卓 WebView 上很贵 */
+@media (hover: none), (max-width: 767px) {
+  .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
 .drawer {
   position: fixed; z-index: 50; inset: 0;
   display: grid; place-items: center; padding: 24px;
@@ -137,10 +136,9 @@
   max-height: min(86vh, 780px);
   display: flex; flex-direction: column;
   border-radius: var(--r-lg);
-  background-image: linear-gradient(180deg, var(--grad-card-a), var(--grad-card-b));
   background-color: var(--surface-2);
   border: 1px solid var(--line-strong);
-  box-shadow: inset 0 1px 0 var(--hi), 0 28px 70px -12px var(--shadow-soft);
+  box-shadow: 0 28px 70px -16px var(--shadow-soft), 0 2px 8px -2px var(--shadow-key);
   overflow: hidden;
   transform-origin: top left;
 }
@@ -149,7 +147,7 @@
   padding: 16px 20px;
   border-bottom: 1px solid var(--line);
 }
-.drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px; }
+.drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
 
 /* ── 中屏 ── */
 @media (max-width: 1279px) {
@@ -188,7 +186,7 @@
   .stage { grid-row: 1; }
   .stage-head { padding: 12px 14px; }
   .stage-head-meta { flex-wrap: wrap; gap: 8px; }
-  .stage-body { padding: 14px 14px 8px; }
+  .stage-body { padding: 16px 14px 10px; }
   .stage-foot { padding: 10px 14px; }
   .msg { max-width: 90%; }
 
@@ -197,11 +195,9 @@
     position: relative;
     display: flex; align-items: stretch; justify-content: space-around;
     gap: 4px;
-    padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
-    background-image: linear-gradient(180deg, var(--grad-card-a), var(--grad-card-b));
-    background-color: var(--glass-solid);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background-color: var(--surface-1);
     border-top: 1px solid var(--line-strong);
-    box-shadow: inset 0 1px 0 var(--hi), 0 -8px 24px -14px var(--shadow-soft);
   }
   .dock-btn {
     position: relative; flex: 1;
@@ -211,15 +207,14 @@
     background: transparent; color: var(--text-faint);
     cursor: pointer; font-size: 10px; letter-spacing: 0.02em;
     -webkit-tap-highlight-color: transparent;
-    transition: color 180ms var(--ease-out), background 180ms var(--ease-out), transform 120ms var(--ease-out);
+    transition: color 180ms var(--ease-out), background-color 180ms var(--ease-out), transform 120ms var(--ease-out);
   }
   .dock-btn .ico { display: inline-flex; transition: transform 200ms var(--ease-drop); }
   .dock-btn[aria-selected="true"] {
     color: var(--cinnabar);
-    background-image: linear-gradient(180deg, var(--grad-tab-a), var(--grad-tab-b));
-    border-color: var(--line-strong);
-    box-shadow: inset 0 1px 0 var(--hi);
-    font-weight: 650;
+    background-color: color-mix(in srgb, var(--cinnabar-lit) 12%, transparent);
+    border-color: color-mix(in srgb, var(--cinnabar-lit) 38%, transparent);
+    font-weight: 600;
   }
   .dock-btn[aria-selected="true"] .ico { transform: translateY(-1px) scale(1.08); }
   .dock-btn:active { transform: scale(0.94); }

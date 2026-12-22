@@ -112,13 +112,13 @@ export function renderSettings(ctx) {
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h3', {}, '外观'), icon('scene', 16)),
         h('div', { class: 'seg' },
-          themeBtn('paper', '纸质书', '宣纸 · 默认'),
-          themeBtn('ink', '夜间墨色', '靛墨 · 护眼')),
+          themeBtn('paper', '冷白', '青线 · 默认'),
+          themeBtn('ink', '墨青', '深墨 · 护眼')),
         h('div', { style: { height: '14px' } }),
-        slider('纸纹强度', 'grain', 0, 2, 0.05, (v) => `${Math.round(v * 100)}%`, '纸纤维与颗粒的可见度'),
+        slider('底纹颗粒', 'grain', 0, 2, 0.05, (v) => `${Math.round(v * 100)}%`, '背景颗粒的可见度'),
         h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: !!s.laid, onchange: (e) => updateSettings({ laid: e.target.checked ? 1 : 0 }) }),
-          h('span', {}, '帘纹（宣纸横向暗纹）')),
+          h('span', {}, '细线方格底纹')),
         h('div', { class: 'slider-head', style: { marginTop: '10px' } }, h('span', {}, '界面密度')),
         h('div', { class: 'row' },
           densityBtn(0.85, '紧凑'), densityBtn(1, '标准'), densityBtn(1.18, '宽松'))
@@ -181,7 +181,7 @@ export function renderSettings(ctx) {
           h('button', { class: 'btn', onclick: () => actions.resetAll() },
             icon('reset', 14), '恢复示例数据')),
         h('div', { class: 'tiny faint', style: { marginTop: '12px' } },
-          `默认：${DEFAULTS.theme === 'paper' ? '纸质书' : '夜间'} · 分离 ${DEFAULTS.separation} · 置信 ${DEFAULTS.confidence} · 窗口 ${DEFAULTS.window} 句`)
+          `默认：${DEFAULTS.theme === 'paper' ? '冷白' : '墨青'} · 分离 ${DEFAULTS.separation} · 置信 ${DEFAULTS.confidence} · 窗口 ${DEFAULTS.window} 句`)
       )
     )
   );

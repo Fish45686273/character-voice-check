@@ -45,13 +45,18 @@ const router = createRouter({
   railItems: el.railItems,
   dock: el.dock,
   capsuleEl: el.railCapsule,
-  onChange: () => render(),
+  onChange: () => {
+    if (activePanel) showPanel(null);
+    el.stageBody.scrollTop = el.inspectorBody.scrollTop = 0;
+    render();
+  },
 });
 
 const worldName = (id) => state?.worlds.find((w) => w.id === id)?.name ?? '（已删除）';
 
 const actions = {
   go: (id) => router.go(id),
+  closePanel: () => { if (activePanel) showPanel(null); },
   notify: (msg) => toast(msg),
   reportError: (err) => toast(err?.message || String(err), null, null, 6000),
   closeDrawer: () => drawer.hide(),
@@ -318,15 +323,15 @@ function renderLibrary() {
         h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': '新建角色', onclick: () => actions.openCharacter(null, null) }, icon('plus', 15)))),
     h('label', { class: 'switch tiny', style: { padding: '2px 6px 8px' } },
       h('input', { type: 'checkbox', checked: onlyThisWorld, onchange: (e) => { onlyThisWorld = e.target.checked; renderLibrary(); } }),
-      h('span', { class: 'faint' }, '只看本世界出身')),
+      h('span', { class: 'faint' }, '只看本书角色')),
     all.length ? all.map((c) => row(c, true)) : emptyState('rehearsal', '没有匹配的角色。', null, null),
     h('div', { class: 'onstage-block' },
-      h('div', { class: 'section-label' }, h('span', {}, `本场在场 ${(state.scene?.participants ?? []).length}/10`)),
+      h('div', { class: 'section-label' }, h('span', {}, `本场角色 ${(state.scene?.participants ?? []).length}/10`)),
       analysis.inScene.length
         ? analysis.inScene.map((c) => row(c, false))
         : h('div', { class: 'tiny faint' }, '还没有角色上场。'),
       h('div', { class: 'tiny faint', style: { padding: '4px 6px' } },
-        '库里的人不等于在场的人。区分度只算在场角色。')),
+        '只对本场角色计算区分度。')),
     h('button', { class: 'btn btn-ghost btn-sm', style: { width: '100%', marginTop: '8px' }, onclick: () => actions.resetAll() },
       icon('reset', 14), '恢复示例数据')
   );
@@ -339,7 +344,7 @@ function renderHead() {
     class: 'btn world-select', 'aria-label': '打开书架，切换或新建世界观',
     title: '书架：切换或新建世界观',
     onclick: (e) => actions.openWorlds(e.currentTarget),
-  }, icon('scene', 14), `《${worldName(state.currentWorldId)}》`);
+  }, icon('scene', 14), h('span', { class: 'book-title' }, `《${worldName(state.currentWorldId)}》`));
 
   const sceneSelect = state.scenes.length > 1
     ? h('select', {
@@ -348,14 +353,17 @@ function renderHead() {
       }, state.scenes.map((x) => h('option', { value: x.id, selected: x.id === s?.id }, x.title)))
     : null;
 
+  const titles = { inspect: '正文体检', compare: '语言指纹', export: '导出场景稿', settings: '设置' };
+  const panelTitles = { rehearsal: '本场检查', inspect: '体检说明', compare: '对比结果', export: '导出说明', settings: '设置说明' };
+  el.inspector.querySelector('h2').textContent = panelTitles[v.id];
   mount(el.stageHead,
     h('div', { class: 'head-titles' },
-      h('h1', {}, v.id === 'rehearsal' ? (s?.title ?? '未命名场景') : v.label),
+      h('h1', {}, v.id === 'rehearsal' ? (s?.title ?? '未命名场景') : titles[v.id]),
       h('div', { class: 'tiny faint' },
         v.id === 'rehearsal' && s
           ? `${s.location} · ${s.time} · 目标：${s.goal}`
           : v.id === 'inspect' ? '粘贴正文，纯本地统计'
-          : v.id === 'compare' ? '本场角色的语言指纹与混淆情况'
+          : v.id === 'compare' ? '对比本场角色的说话习惯，找出容易混淆的台词'
           : v.id === 'export' ? '导出可贴进正文的场景稿'
           : '外观、检测参数与世界观管理')),
     h('div', { class: 'head-switch' }, worldBtn, sceneSelect)
@@ -401,20 +409,45 @@ async function loadState() {
   return { worlds, currentWorldId, characters, scene, scenes, worldEntries, messages, memory, pending };
 }
 
+const panels = [
+  { panel: el.library, toggle: el.toggleLibrary, close: document.getElementById('closeLibrary') },
+  { panel: el.inspector, toggle: el.toggleInspector, close: document.getElementById('closeInspector') },
+];
+const shade = document.getElementById('panelShade');
+const background = document.querySelectorAll('.rail, .stage, .dock');
+let activePanel = null;
+
+function showPanel(next) {
+  const previous = activePanel;
+  activePanel = next;
+  shade.hidden = !next;
+  for (const area of background) area.inert = !!next;
+  for (const item of panels) {
+    const open = item === next;
+    item.panel.dataset.open = String(open);
+    item.toggle.setAttribute('aria-expanded', String(open));
+    item.panel.inert = !open && (!!next || item.toggle.offsetWidth > 0);
+  }
+  if (next) next.close.focus();
+  else if (previous) {
+    if (previous.toggle.offsetWidth) previous.toggle.focus();
+    else previous.panel.querySelector('input, button:not(.panel-close)')?.focus();
+  }
+}
+
 function syncResponsive() {
-  const w = window.innerWidth;
-  // 显隐由 CSS 媒体查询决定，不用 JS：resize 事件在不可见页面会被节流，导致按钮该出现时不出现
-  if (w > 1279) el.inspector.dataset.open = 'false';
-  if (w > 1023) el.library.dataset.open = 'false';
+  if (!activePanel || !activePanel.toggle.offsetWidth) showPanel(null);
   router.refreshCapsule();
 }
 
 el.charSearch.addEventListener('input', (e) => { searchTerm = e.target.value; renderLibrary(); });
-el.toggleLibrary.addEventListener('click', () => {
-  el.library.dataset.open = el.library.dataset.open === 'true' ? 'false' : 'true';
-});
-el.toggleInspector.addEventListener('click', () => {
-  el.inspector.dataset.open = el.inspector.dataset.open === 'true' ? 'false' : 'true';
+for (const item of panels) {
+  item.toggle.addEventListener('click', () => showPanel(item));
+  item.close.addEventListener('click', () => showPanel(null));
+}
+shade.addEventListener('click', () => showPanel(null));
+document.addEventListener('keydown', (e) => {
+  if (activePanel && e.key === 'Escape' && !e.defaultPrevented && !drawer.isOpen()) showPanel(null);
 });
 el.openScene.addEventListener('click', (e) => actions.openScene(e.currentTarget));
 el.brandBtn.addEventListener('click', (e) => actions.openWorlds(e.currentTarget));
@@ -423,6 +456,8 @@ window.addEventListener('resize', syncResponsive);
 subscribe(scheduleRender);
 subscribeSettings((s) => {
   setThresholds({ separation: s.separation, confidence: s.confidence });
+  // 滑杆自己更新读数和主题变量，拖动中替换 DOM 会使它失去焦点。
+  if (router.current() === 'settings' && document.activeElement?.matches('input[type=range]')) return;
   render();
 });
 

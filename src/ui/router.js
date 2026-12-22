@@ -26,7 +26,7 @@ export function createRouter({ railItems, dock, capsuleEl, onChange }) {
       class: 'rail-btn', role: 'tab', title: v.label,
       'aria-label': v.label, 'aria-selected': String(v.id === current),
       onclick: () => go(v.id),
-    }, icon(v.ico, 21));
+    }, icon(v.ico, 21), h('span', {}, v.label));
     railBtns.set(v.id, rb);
     railItems.append(rb);
 

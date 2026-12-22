@@ -98,7 +98,7 @@ export function renderInspect(ctx) {
           ta,
           h('div', { class: 'row', style: { marginTop: '10px' } },
             h('button', { class: 'btn btn-primary', onclick: run }, '开始体检'),
-            h('span', { class: 'badge badge-check' }, '本次未调用模型，纯本地统计'))),
+            h('span', { class: 'badge badge-check' }, '本地统计'))),
         h('div', { class: 'hint-box' },
           h('div', {}, '只识别三种明确标记：'),
           h('div', { class: 'tiny', style: { marginTop: '4px' } }, PARSE_PATTERNS.join('　｜　')),

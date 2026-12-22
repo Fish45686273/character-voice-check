@@ -35,7 +35,7 @@ export function applySettings() {
   root.style.setProperty('--laid', String(current.laid));
   root.style.setProperty('--density', String(current.density));
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', current.theme === 'paper' ? '#EBE2CE' : '#0B0E14');
+  if (meta) meta.setAttribute('content', current.theme === 'paper' ? '#F4F9F8' : '#0C1113');
 }
 
 export function updateSettings(patch) {

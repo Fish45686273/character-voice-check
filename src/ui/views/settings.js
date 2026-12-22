@@ -106,7 +106,7 @@ export function renderSettings(ctx) {
 
   mount(body,
     h('div', { class: 'hint-box', style: { marginBottom: '16px' } },
-      '所有改动立即生效并记住。检测阈值是经验值，不是真理——用你自己的稿子校准它们。'),
+      '外观和检测参数会自动保存。建议用熟悉的稿件校准阈值。'),
     h('div', { class: 'settings-grid' },
 
       h('div', { class: 'card' },
@@ -174,7 +174,9 @@ export function renderSettings(ctx) {
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h3', {}, '数据与重置'), icon('reset', 16)),
         h('div', { class: 'tiny muted', style: { marginBottom: '10px' } },
-          '角色、场景、对话与设置全部存在本机浏览器，不上传任何服务器。'),
+          mode === 'real'
+            ? '角色、场景与对话保存在后端数据库。生成台词时，相关上下文会发送到配置的模型服务。'
+            : '演示数据和外观设置保存在当前浏览器。'),
         h('div', { class: 'stack' },
           h('button', { class: 'btn', onclick: () => { resetSettings(); actions.notify('外观与阈值已恢复默认'); } },
             icon('reset', 14), '恢复默认设置'),
@@ -196,7 +198,7 @@ export function renderSettings(ctx) {
         h('div', {}, '审查拦截 — 只抓明显拒绝'))),
     h('div', { class: 'hint-box' },
       mode === 'real'
-        ? '当前由 FastAPI 托管，数据存 SQLite，排练调用真实模型。安卓套壳与向量检索仍在后续阶段。'
+        ? '当前使用 FastAPI 和 SQLite。请先配置模型服务，再生成角色回复。'
         : '当前由静态服务器托管，排练用演示数据。运行 python run.py 即可接入真实模型与 SQLite。')
   );
 }

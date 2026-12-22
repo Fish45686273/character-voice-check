@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
+VERSION = "1.1.0"
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 

@@ -12,7 +12,7 @@ function heatStep(d) {
 }
 
 export function renderCompare(ctx) {
-  const { state, analysis, actions, body, foot, inspector } = ctx;
+  const { analysis, actions, body, foot, inspector } = ctx;
   foot.hidden = true;
 
   const usable = analysis.usable;
@@ -24,8 +24,11 @@ export function renderCompare(ctx) {
   }
 
   mount(body,
-    h('div', { class: 'hint-box', style: { marginBottom: '16px' } },
-      `纯本地统计，未调用模型。分离阈值 ${SEPARATION_THRESHOLD}、置信度阈值 ${CONFIDENCE_THRESHOLD} 均为经验值，需用真实语料校准。`),
+    h('div', { class: 'compare-summary' },
+      h('div', { class: 'tiny' }, `本场 ${usable.length} 人参与对比 · 语言最接近`),
+      h('strong', {}, `${analysis.matrix.top[0].a} ↔ ${analysis.matrix.top[0].b}`),
+      h('span', {}, `距离 ${analysis.matrix.top[0].d.toFixed(3)}`),
+      analysis.matrix.top[0].inseparable ? h('span', { class: 'badge badge-warn' }, '分不开') : null),
     renderFingerprintTable(usable),
     renderMatrix(analysis, usable),
     renderBlindTest(ctx)
@@ -33,14 +36,15 @@ export function renderCompare(ctx) {
 
   mount(inspector,
     h('div', { class: 'card' },
-      h('div', { class: 'card-title' }, h('h3', {}, '最易混 Top 3')),
+      h('div', { class: 'card-title' }, h('h3', {}, '易混角色')),
       analysis.matrix.top.map((p, i) => h('div', { class: 'rank-row' },
         h('span', { class: 'rank-no' }, String(i + 1)),
         h('span', { class: 'rank-pair' }, `${p.a} ↔ ${p.b}`),
         p.inseparable ? h('span', { class: 'badge badge-warn' }, '分不开')
           : h('span', { class: 'rank-d tiny muted' }, p.d.toFixed(3))))),
     h('div', { class: 'hint-box' },
-      '候选角色越多，盲测越不准。距离过近时输出「分不开」，不硬猜一个名字给你。')
+      '距离越小，两人的说话习惯越接近。可以先对照两人的句长、语气词和口头禅，再改写一段试试。',
+      h('p', {}, `本地统计 · 分离阈值 ${SEPARATION_THRESHOLD}，盲测置信度阈值 ${CONFIDENCE_THRESHOLD}。可在设置中调整。`))
   );
 }
 
@@ -55,19 +59,19 @@ function renderFingerprintTable(usable) {
     const vals = usable.map((f) => f.features[row.key] ?? 0);
     // 全零行不算重合：没人用这个特征，不构成"人物分不开"的证据
     const used = Math.max(...vals) > EPS;
-    const overlapping = used && vals.some((v, i) => vals.some((w, j) => i < j && Math.abs(v - w) < EPS));
+    const overlaps = vals.map((v, i) => used && vals.some((w, j) => i !== j && Math.abs(v - w) < EPS));
     return h('tr', {},
       h('td', { class: 'muted' }, row.label),
       usable.map((f, i) => h('td', {
-        class: overlapping ? 'overlap' : '',
-        title: overlapping ? '本场有角色在此项上重合' : '',
+        class: overlaps[i] ? 'overlap' : '',
+        title: overlaps[i] ? '本场有角色在此项上重合' : '',
       }, row.key === 'avgLen' ? row.format(f.meta) : row.format(f.features))));
   });
 
   return h('div', { class: 'card' },
     h('div', { class: 'card-title' },
       h('h3', {}, '并排语言指纹'),
-      h('span', { class: 'badge badge-wash' }, '底纹加粗 = 有角色重合')),
+      h('span', { class: 'badge badge-wash' }, '青色底纹标出相近值')),
     h('div', { class: 'table-wrap' }, h('table', { class: 'grid' }, h('thead', {}, head), h('tbody', {}, body)))
   );
 }
@@ -79,9 +83,9 @@ function renderMatrix(analysis, usable) {
 
   const cells = [];
   cells.push(h('div', { class: 'matrix-head' }, ''));
-  for (const c of usable) cells.push(h('div', { class: 'matrix-head' }, c.name.slice(0, 2)));
+  for (const c of usable) cells.push(h('div', { class: 'matrix-head' }, c.name));
   usable.forEach((row, i) => {
-    cells.push(h('div', { class: 'matrix-head' }, row.name.slice(0, 2)));
+    cells.push(h('div', { class: 'matrix-head' }, row.name));
     usable.forEach((col, j) => {
       const self = i === j;
       const step = heatStep(grid[i][j]);
@@ -90,16 +94,16 @@ function renderMatrix(analysis, usable) {
         dataset: { self: String(self) },
         style: self ? {} : { background: `var(--heat-${step})`, color: `var(--heat-${step}-fg)` },
         title: self ? row.name : `${row.name} ↔ ${col.name}：${grid[i][j].toFixed(3)}`,
-      }, self ? '—' : grid[i][j].toFixed(2)));
+      }, self ? '—' : grid[i][j].toFixed(3)));
     });
   });
 
   const matrixEl = h('div', {
     class: 'matrix',
-    style: { gridTemplateColumns: `44px repeat(${n}, minmax(34px, 1fr))`, maxWidth: `${44 + n * 62}px` },
+    style: { gridTemplateColumns: `minmax(48px, max-content) repeat(${n}, minmax(52px, 1fr))` },
   }, cells);
 
-  const wrap = h('div', {}, matrixEl);
+  const wrap = h('div', { class: 'matrix-scroll' }, matrixEl);
   if (collapsed) {
     wrap.hidden = true;
   }
@@ -107,14 +111,8 @@ function renderMatrix(analysis, usable) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-title' },
       h('h3', {}, '混淆矩阵'),
-      h('span', { class: 'tiny faint' }, '格内对比越强 = 越危险')),
+      h('span', { class: 'tiny faint' }, '数值越小，角色越相似')),
     h('div', { class: 'stack' },
-      analysis.matrix.top.map((p, i) => h('div', { class: 'rank-row' },
-        h('span', { class: 'rank-no' }, String(i + 1)),
-        h('span', { class: 'rank-pair' }, `${p.a} ↔ ${p.b}`),
-        p.inseparable
-          ? h('span', { class: 'badge badge-warn' }, '分不开')
-          : h('span', { class: 'rank-d tiny muted' }, p.d.toFixed(3)))),
       collapsed
         ? h('button', { class: 'btn btn-sm', onclick: (e) => { wrap.hidden = !wrap.hidden; e.target.textContent = wrap.hidden ? '展开完整矩阵' : '收起矩阵'; } }, '展开完整矩阵')
         : null,
@@ -160,14 +158,14 @@ function renderBlindTest(ctx) {
 
     mount(result,
       h('div', { class: 'card', style: { marginBottom: '0' } },
-        h('div', { class: 'tiny muted', style: { marginBottom: '8px' } }, '遮名片段（连续 3 句）'),
+        h('div', { class: 'tiny muted', style: { marginBottom: '8px' } }, `遮名片段（最近 ${lines.length} 条台词）`),
         h('div', { class: 'line-dialogue', style: { marginBottom: '12px' } },
           lines.map((l) => h('div', {}, '“' + l.content + '”'))),
         r.inseparable
           ? h('div', { class: 'notice' },
               h('strong', {}, '分不开'),
               h('div', { class: 'tiny', style: { marginTop: '4px' } },
-                `${r.reason}。这两个人物还没写出区别——这本身就是结论，不是失败。`))
+                `${r.reason}。可以补充台词后再试。`))
           : h('div', {},
               h('div', { class: 'row', style: { marginBottom: '6px' } },
                 h('span', {}, '程序判断：'),
@@ -186,7 +184,7 @@ function renderBlindTest(ctx) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-title' },
       h('h3', {}, '遮名盲测'),
-      h('div', { class: 'row' }, select, h('button', { class: 'btn btn-sm', onclick: run }, '抽一段'))),
+      h('div', { class: 'row wrap' }, select, h('button', { class: 'btn btn-sm', onclick: run }, '开始盲测'))),
     result
   );
 }

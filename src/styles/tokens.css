@@ -15,7 +15,7 @@
   --r-lg: 16px;
   --r-pill: 999px;
 
-  --rail-w: 64px;
+  --rail-w: 76px;
   --library-w: 264px;
   --inspector-w: 344px;
 
@@ -35,15 +35,17 @@
 
 /* ── 冷白（默认） ── */
 :root, :root[data-theme="paper"] {
-  --bg: #F1F4F5;
+  --bg: #F4F9F8;
+  --rail-bg: #122E31;
+  --highlight: #E0F5F0;
   --bg-stain-a: rgba(57, 197, 187, 0.05);
   --bg-stain-b: transparent;
   --bg-vignette: transparent;
 
-  --surface-1: #E9EEF0;
+  --surface-1: #FBFDFC;
   --surface-2: #FFFFFF;
   --surface-3: #FFFFFF;
-  --surface-sunken: #E4EAEC;
+  --surface-sunken: #F1F6F5;
 
   --grad-card-a: #FFFFFF;
   --grad-card-b: #FFFFFF;
@@ -52,9 +54,9 @@
   --grad-tab-a: #FFFFFF;
   --grad-tab-b: #FFFFFF;
 
-  --text: #0E1416;
-  --text-dim: #46535A;
-  --text-faint: #5A686F;
+  --text: #142927;
+  --text-dim: #405958;
+  --text-faint: #506966;
 
   --cinnabar: #096B64;
   --cinnabar-lit: #39C5BB;
@@ -82,28 +84,30 @@
   --scrim: rgba(18, 26, 30, 0.34);
 
   --grain-blend: normal;
-  --grain-alpha: 0.14;
+  --grain-alpha: 0.065;
   --grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.055 0 0 0 0 0.078 0 0 0 0 0.086 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  --laid-line: rgba(14, 20, 22, 0.028);
+  --laid-line: rgba(14, 20, 22, 0.018);
   --manuscript-bg: #FFFFFF;
   --manuscript-text: #10181B;
   --on-accent: #06211E;
 
   --focus: #096B64;
-  --inverse-bg: #0E1416;
+  --inverse-bg: #142927;
   --inverse-fg: #FFFFFF;
 
   /* 混淆矩阵色阶：对比越强 = 越危险 */
-  --heat-1: #0E1416; --heat-1-fg: #FFFFFF;
+  --heat-1: #142927; --heat-1-fg: #FFFFFF;
   --heat-2: #0B4F4A; --heat-2-fg: #FFFFFF;
   --heat-3: #0E7F77; --heat-3-fg: #FFFFFF;
   --heat-4: #7FD6CE; --heat-4-fg: #06211E;
-  --heat-5: #D8F0ED; --heat-5-fg: #0E1416;
+  --heat-5: #D8F0ED; --heat-5-fg: #142927;
 }
 
 /* ── 墨青 ── */
 :root[data-theme="ink"] {
   --bg: #0C1113;
+  --rail-bg: #0D2023;
+  --highlight: #1B383A;
   --bg-stain-a: rgba(57, 197, 187, 0.06);
   --bg-stain-b: transparent;
   --bg-vignette: transparent;
@@ -150,9 +154,9 @@
   --scrim: rgba(4, 8, 10, 0.62);
 
   --grain-blend: normal;
-  --grain-alpha: 0.12;
+  --grain-alpha: 0.07;
   --grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.91 0 0 0 0 0.94 0 0 0 0 0.95 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  --laid-line: rgba(232, 238, 240, 0.024);
+  --laid-line: rgba(232, 238, 240, 0.016);
   --manuscript-bg: #EEF2F3;
   --manuscript-text: #10181B;
   --on-accent: #06211E;
@@ -209,7 +213,7 @@ body::after {
   background-image:
     linear-gradient(0deg, var(--laid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--laid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-size: 36px 36px;
   opacity: var(--laid);
 }
 
@@ -244,13 +248,13 @@ body::after {
 button, input, textarea, select { font: inherit; color: inherit; }
 
 h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
-h1 { font-size: 20px; }
-h2 { font-size: 15px; }
-h3 { font-size: 13px; }
+h1 { font-size: 22px; letter-spacing: 0.02em; }
+h2 { font-size: 17px; }
+h3 { font-size: 15px; }
 
 .muted { color: var(--text-dim); }
 .faint { color: var(--text-faint); }
-.tiny { font-size: 12px; }
+.tiny { font-size: 13px; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px;

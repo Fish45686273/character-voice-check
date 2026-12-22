@@ -39,7 +39,7 @@ function renderGroup(group, ctx, authorName) {
       if (m.kind === 'action') return h('div', { class: 'line-action' }, m.content);
       if (m.kind === 'narration') return h('div', { class: 'line-action' }, m.content);
       const hits = analysis.checks.get(m.id)?.hits ?? [];
-      return h('div', { class: 'line-dialogue' }, '“', highlightHits(m.content, hits), '”');
+      return h('div', { class: 'line-dialogue', id: 'line-' + m.id, tabindex: '-1' }, '“', highlightHits(m.content, hits), '”');
     })
   );
 
@@ -76,7 +76,7 @@ function renderGroup(group, ctx, authorName) {
     notices.push(h('div', { class: 'notice' },
       `⚠ 这段语言更像 ${check.voice.guess.name}，不像 ${group.speaker}（置信度 ${(check.voice.confidence * 100).toFixed(0)}%）`));
   } else if (check?.voice?.inseparable) {
-    notices.push(h('div', { class: 'notice' }, `⚠ 分不开：${check.voice.reason}。这两个人物还没写出区别。`));
+    notices.push(h('div', { class: 'notice' }, `⚠ 分不开：${check.voice.reason}。可以再补几句台词对比。`));
   }
   if (check?.hits?.length) {
     notices.push(h('div', { class: 'notice notice-bad' },
@@ -141,14 +141,14 @@ function renderComposer(ctx) {
     h('div', { class: 'composer-top' },
       h('span', { class: 'tiny muted' }, '你扮演'),
       h('strong', { class: 'tiny' }, analysis.authorName ?? '（未设置）'),
-      h('span', { class: 'tiny muted' }, '　点名'),
+      h('span', { class: 'tiny muted' }, '点名'),
       h('select', {
-        class: 'select', style: { width: 'auto', minWidth: '110px' },
+        class: 'select',
         'aria-label': '点名下一个发言者',
         onchange: (e) => actions.setNamed(e.target.value),
       }, options),
       h('span', { class: actions.backendMode() === 'real' ? 'badge badge-check tiny' : 'badge badge-warn tiny' },
-        actions.backendMode() === 'real' ? '真实模型' : '演示数据 · 未接后端')
+        actions.backendMode() === 'real' ? '已接后端' : '本地演示')
     ),
     h('div', { class: 'composer-row' }, ta, sendBtn),
     preview
@@ -157,12 +157,11 @@ function renderComposer(ctx) {
 
 function renderInspector(ctx, inspector) {
   const { state, analysis, actions } = ctx;
-  const flagged = [...analysis.checks.entries()]
-    .filter(([, c]) => c.summary.level !== 'pass')
-    .map(([id, c]) => ({ id, ...c }));
+  const flagged = state.messages.flatMap((msg) =>
+    (analysis.checks.get(msg.id)?.hits ?? []).map((hit) => ({ msg, hit })));
 
   const voiceCard = h('div', { class: 'card' },
-    h('div', { class: 'card-title' }, h('h3', {}, '区分度'), h('span', { class: 'tiny faint' }, '统计判断')),
+    h('div', { class: 'card-title' }, h('h3', {}, '易混角色'), h('button', { class: 'btn btn-ghost btn-sm check-pass', onclick: () => actions.go('compare') }, '对比指纹 →')),
     analysis.matrix.top.length
       ? analysis.matrix.top.map((p, i) => h('div', { class: 'rank-row' },
           h('span', { class: 'rank-no' }, String(i + 1)),
@@ -174,17 +173,27 @@ function renderInspector(ctx, inspector) {
   );
 
   const constraintCard = h('div', { class: 'card' },
-    h('div', { class: 'card-title' }, h('h3', {}, '硬约束违规'), h('span', { class: 'tiny faint' }, '程序确定判断')),
-    flagged.flatMap((f) => f.hits ?? []).length
-      ? flagged.flatMap((f) => (f.hits ?? []).map((hit) =>
+    h('div', { class: 'card-title' }, h('h3', {}, '硬约束违规'),
+      flagged.length ? h('span', { class: 'badge badge-bad' }, `${flagged.length} 处`) : null),
+    flagged.length
+      ? flagged.map(({ msg, hit }) =>
           h('div', { class: 'constraint-row' },
-            h('span', { class: 'grow tiny' }, `${hit.label}「${hit.fragment}」`),
-            h('button', { class: 'btn btn-sm', onclick: () => actions.rewrite(f.id) }, '重写'))))
+            h('button', {
+              class: 'constraint-link grow tiny', title: msg.content,
+              onclick: () => {
+                actions.closePanel();
+                const target = document.getElementById('line-' + msg.id);
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+              },
+            }, h('span', { class: 'constraint-speaker' }, msg.speaker), hit.label,
+            h('span', { class: 'constraint-hit' }, `「${hit.fragment}」`)),
+            h('button', { class: 'btn btn-sm', onclick: () => actions.rewrite(msg.id) }, '重写')))
       : h('div', { class: 'tiny check-pass' }, '本场没有命中硬约束。')
   );
 
   const pendingCard = h('div', { class: 'card' },
-    h('div', { class: 'card-title' }, h('h3', {}, '待确认认知'), h('span', { class: 'tiny faint' }, '绝不自动写入')),
+    h('div', { class: 'card-title' }, h('h3', {}, '待确认认知'), h('span', { class: 'tiny faint' }, '勾选后写入')),
     state.pending.length
       ? [
           ...state.pending.map((p) => h('label', { class: 'switch' },
@@ -218,5 +227,5 @@ function renderInspector(ctx, inspector) {
 
   mount(inspector, crossCard, voiceCard, constraintCard, pendingCard,
     h('div', { class: 'hint-box' },
-      '软性走偏（立场突然软了、对仇人突然客气）本工具判断不了，界面上也不会假装能判断。'));
+      '点击违规条目可定位原句。角色的动机、态度和立场还需要你结合剧情判断。'));
 }

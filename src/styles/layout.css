@@ -9,8 +9,10 @@
 .rail {
   position: relative;
   display: flex; flex-direction: column; align-items: center;
-  gap: 6px; padding: 14px 0;
-  background-color: var(--surface-1);
+  gap: 6px; padding: 18px 0;
+  background-color: var(--rail-bg);
+  --focus: #65E5D7;
+  overflow-y: auto;
   border-right: 1px solid var(--line);
 }
 .rail-brand {
@@ -20,9 +22,10 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out);
   border-radius: var(--r-md);
-  background-color: var(--inverse-bg);
-  color: var(--inverse-fg);
-  margin-bottom: 10px; flex: none;
+  background-color: #081B1E;
+  border-color: #385457;
+  --inverse-fg: #FFFFFF;
+  margin-bottom: 19px; flex: none;
 }
 .rail-brand:hover { transform: translateY(-1px); border-color: var(--cinnabar-lit); }
 .rail-brand:active { transform: scale(0.93); }
@@ -31,22 +34,23 @@
 .rail-items { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .rail-btn {
   position: relative; z-index: 1;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
+  width: 52px; height: 60px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; font-size: 12px; letter-spacing: 0.05em;
   border: 0; border-radius: var(--r-md);
-  background: transparent; color: var(--text-faint);
+  background: transparent; color: #BCD1CF;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: color 180ms var(--ease-out), transform 140ms var(--ease-out);
 }
-.rail-btn[aria-selected="true"] { color: var(--cinnabar); }
-.rail-btn:hover { color: var(--text); }
+.rail-btn:hover { color: #FFFFFF; }
+.rail-btn[aria-selected="true"] { color: #7CF0DE; font-weight: 600; }
 .rail-btn:active { transform: scale(0.90); }
 
 /* 选中指示器：青绿细线 + 极淡底，动效全部交给 capsule.js 的 transform */
 .capsule {
   position: absolute; z-index: 0; left: 0; top: 0;
-  width: 44px; height: 44px;
+  width: 52px; height: 60px;
   transform-origin: 0 0;
   border-radius: var(--r-md);
   background-color: color-mix(in srgb, var(--cinnabar-lit) 12%, transparent);
@@ -66,12 +70,12 @@
   background-color: var(--surface-1);
   border-right: 1px solid var(--line);
 }
-.library-head { padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
+.library-head { display: flex; align-items: center; gap: 6px; padding: 16px 14px; border-bottom: 1px solid var(--line); }
 .library-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
 .section-label {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 6px 6px;
-  font-size: 11px; letter-spacing: 0.08em;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.04em;
   color: var(--text-faint);
 }
 .onstage-block {
@@ -85,11 +89,12 @@
 /* ── 主区 ── */
 .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .stage-head {
+  background: var(--surface-1);
   display: flex; align-items: center; gap: 12px;
   padding: calc(16px * var(--density)) 24px;
   border-bottom: 1px solid var(--line);
 }
-.stage-head-meta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.stage-head-meta { flex: 1; flex-wrap: wrap; min-width: 0; display: flex; align-items: center; gap: 12px; }
 .stage-body { flex: 1; min-height: 0; overflow-y: auto; padding: calc(24px * var(--density)); }
 .stage-foot {
   padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
@@ -103,8 +108,8 @@
   background-color: var(--surface-1);
   border-left: 1px solid var(--line);
 }
-.inspector-head { padding: 16px 18px; border-bottom: 1px solid var(--line); }
-.inspector-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
+.inspector-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 18px; border-bottom: 1px solid var(--line); }
+.inspector-body { background: var(--bg); flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
 
 .dock { display: none; }
 
@@ -162,6 +167,7 @@
     box-shadow: -18px 0 50px -12px var(--shadow-soft);
   }
   .inspector[data-open="true"] { transform: translateX(0); }
+  .inspector:not([data-open="true"]) { box-shadow: none; }
 }
 @media (max-width: 1023px) {
   .app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
@@ -176,6 +182,7 @@
     box-shadow: 18px 0 50px -12px var(--shadow-soft);
   }
   .library[data-open="true"] { transform: translateX(0); }
+  .library:not([data-open="true"]) { box-shadow: none; }
 }
 
 /* ── 窄屏 ── */
@@ -188,7 +195,7 @@
   .stage-head-meta { flex-wrap: wrap; gap: 8px; }
   .stage-body { padding: 16px 14px 10px; }
   .stage-foot { padding: 10px 14px; }
-  .msg { max-width: 90%; }
+  h1 { font-size: 18px; }
 
   .dock {
     grid-row: 2;
@@ -205,7 +212,7 @@
     padding: 7px 2px 6px;
     border: 1px solid transparent; border-radius: var(--r-md);
     background: transparent; color: var(--text-faint);
-    cursor: pointer; font-size: 10px; letter-spacing: 0.02em;
+    cursor: pointer; font-size: 12px; letter-spacing: 0.02em;
     -webkit-tap-highlight-color: transparent;
     transition: color 180ms var(--ease-out), background-color 180ms var(--ease-out), transform 120ms var(--ease-out);
   }
@@ -223,6 +230,9 @@
   .drawer-panel { width: 100%; max-height: 92vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 }
 /* 抽屉开关的显隐纯由媒体查询决定：与面板是否 fixed 的断点严格一致 */
-#toggleLibrary, #toggleInspector { display: none; }
-@media (max-width: 1023px) { #toggleLibrary { display: inline-flex; } }
-@media (max-width: 1279px) { #toggleInspector { display: inline-flex; } }
+.library-head .search { flex: 1; min-width: 0; }
+#panelShade { position: fixed; inset: 0; z-index: 29; background: var(--scrim); }
+.panel-close { flex: none; font-size: 23px; }
+#toggleLibrary, #toggleInspector, #closeLibrary, #closeInspector { display: none; }
+@media (max-width: 1023px) { #toggleLibrary, #closeLibrary { display: inline-flex; } }
+@media (max-width: 1279px) { #toggleInspector, #closeInspector { display: inline-flex; } }

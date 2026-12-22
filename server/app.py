@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db, llm, prompt
 
-app = FastAPI(title="角色语言体检台", version="1.0.0")
+app = FastAPI(title="角色语言体检台", version=config.VERSION)
 
 
 @app.on_event("startup")
@@ -61,7 +61,7 @@ def active_scene(c):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": "1.0.0", "auth_required": bool(config.ACCESS_TOKEN)}
+    return {"ok": True, "version": app.version, "auth_required": bool(config.ACCESS_TOKEN)}
 
 
 # ── 世界观 ──

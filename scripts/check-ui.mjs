@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chromium } from 'playwright-core';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 
 const server = spawn(process.execPath, ['scripts/serve.js'], {
   env: { ...process.env, HOST: '127.0.0.1', PORT: '0' },
@@ -16,7 +16,7 @@ try {
     once(server, 'exit').then(() => { throw Error('预览服务启动失败'); }),
   ]);
   const url = line.toString().match(/http:\/\/127\.0\.0\.1:\d+/)[0];
-  browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.CHROME_CHANNEL || 'chrome' });
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1024 }, reducedMotion: 'reduce', locale: 'zh-CN',
   });

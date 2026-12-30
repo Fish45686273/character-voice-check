@@ -11,7 +11,7 @@ export function renderProse(messages, opts = {}) {
   let current = null;
 
   for (const msg of messages ?? []) {
-    if (msg.kind === 'director') continue;
+    if (!['action','dialogue','narration'].includes(msg.kind)) continue;
     if (msg.kind === 'action' && !includeAction) continue;
     if (msg.kind === 'narration' && !includeNarration) continue;
 

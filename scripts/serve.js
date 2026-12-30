@@ -20,7 +20,10 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":false,"mode":"mock"}');
     return;
   }
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  let decoded;
+  try { decoded = decodeURIComponent(url.pathname); }
+  catch { res.writeHead(400).end('invalid URL'); return; }
+  const rel = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
   const file = join(ROOT, rel === '/' || rel === '\\' ? 'index.html' : rel);
 
   if (!file.startsWith(ROOT)) {
@@ -35,5 +38,5 @@ const server = createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('not found');
   }
 }).listen(PORT, process.env.HOST || 'localhost', () => {
-  console.log(`角色语言体检台 · 本地演示 → http://${process.env.HOST || 'localhost'}:${server.address().port}`);
+  console.log(`角色导演台 · 本地演示 → http://${process.env.HOST || 'localhost'}:${server.address().port}`);
 });

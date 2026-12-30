@@ -40,7 +40,7 @@ def parse_reply(raw: str) -> dict:
             action = lines[0].strip().strip("*").strip()
             dialogue = "\n".join(lines[1:]).strip()
     dialogue = dialogue.strip().strip("“”\"").strip()
-    return {"action": action, "dialogue": dialogue or text}
+    return {"action": action, "dialogue": dialogue if action else dialogue or text}
 
 
 async def stream_chat(messages: list[dict], temperature: float = 0.85) -> AsyncIterator[dict]:
@@ -57,8 +57,7 @@ async def stream_chat(messages: list[dict], temperature: float = 0.85) -> AsyncI
         async with httpx.AsyncClient(timeout=config.MODEL_TIMEOUT) as client:
             async with client.stream("POST", url, json=payload, headers=headers) as resp:
                 if resp.status_code != 200:
-                    body = (await resp.aread()).decode("utf-8", "replace")[:400]
-                    yield {"type": "error", "message": f"模型返回 {resp.status_code}：{body}"}
+                    yield {"type": "error", "message": f"模型返回 {resp.status_code}，请检查地址与授权"}
                     return
                 async for line in resp.aiter_lines():
                     if not line or not line.startswith("data:"):
@@ -96,7 +95,7 @@ async def test_connection() -> dict:
         async with httpx.AsyncClient(timeout=30) as client:
             r = await client.post(url, json=payload, headers=headers)
         if r.status_code != 200:
-            return {"ok": False, "message": f"{r.status_code}：{r.text[:200]}"}
+            return {"ok": False, "message": f"服务返回 {r.status_code}，请检查地址与授权"}
         content = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
         return {"ok": True, "message": f"连通，模型回复：{content.strip()[:40]}"}
     except Exception as exc:

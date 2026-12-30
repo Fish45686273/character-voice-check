@@ -1,0 +1,17 @@
+{
+  "project": {
+    "format":"=voice-world-v1","name":"name","summary":"text","active":"@scene",
+    "characters":["character"],"scenes":["scene"],"entries":["entry"],"messages":["message"],
+    "memory":["memory"],"pending":["pending"],"main":["event"],"base":"?int","alternate":["event"]
+  },
+  "character":{"id":"#character","name":"name","tint":"text","identity":"text","personality":"text","speech_style":"text","card":"card","rules":"rules"},
+  "pair":{"allow":["word"],"deny":["word"]},
+  "card":{"self_reference":"pair","catchphrase":["word"],"register_deny":["word"],"max_sentence_len":"int"},
+  "rules":{"address":{"*":"pair"},"knowledge_deny":["word"],"knowledge_notes":"text","references":["text"]},
+  "scene":{"id":"#scene","title":"text","location":"text","time":"text","goal":"text","boundary":"text","participants":["@character"],"authorAs":"?@character","goals":[{"actor":"@character","value":"text"}]},
+  "entry":{"id":"#entry","keywords":["word"],"content":"text","alwaysOn":"bool"},
+  "message":{"id":"#message","sceneId":"@scene","speaker":"text","kind":"=action|dialogue|narration|director","content":"text","createdAt":"int","witnesses":["@character"]},
+  "memory":{"id":"#memory","characterId":"@character","kind":"=fact|relation|promise|secret","subject":"text","content":"text","visibility":"=public|private","sourceSceneId":"?@scene"},
+  "pending":{"id":"#pending","characterId":"@character","kind":"=fact|relation|promise|secret","subject":"text","content":"text","visibility":"=public|private","sourceMessageId":"?@message"},
+  "event":{"id":"#event","sceneId":"@scene","title":"text","actor":"?@character","speaker":"name","witnesses":["@character"],"effects":[{"owner":"@character","target":"?@character","value":"name"}],"source":"?@event","rows":[{"kind":"=action|dialogue","content":"name"}],"at":"int"}
+}

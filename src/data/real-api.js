@@ -40,6 +40,9 @@ export function createRealApi(notify) {
 
   return {
     mode: 'real',
+    restoreProjects: projects => write('POST','/api/restore-projects',projects),
+    getStory: wid => req('GET', '/api/story?world_id=' + encodeURIComponent(wid)),
+    changeStory: data => write('POST', '/api/story', data),
 
     listWorlds: () => req('GET', '/api/worlds'),
     getCurrentWorldId: () => req('GET', '/api/current-world'),
@@ -88,10 +91,10 @@ export function createRealApi(notify) {
     testModel: () => req('POST', '/api/model-test', {}),
 
     // SSE 流式。onDelta 逐字回调；signal 用于中断。
-    async streamReply({ speakerId, instruction, onDelta, signal }) {
+    async streamReply({ worldId, revision, sceneId, participants, before, speakerId, instruction, onDelta, signal }) {
       const res = await fetch('/api/generate', {
         method: 'POST', headers: headers(), signal,
-        body: JSON.stringify({ speakerId, instruction }),
+        body: JSON.stringify({ worldId, revision, sceneId, participants, before, speakerId, instruction }),
       });
       if (res.status === 401) throw new Error('访问口令不正确，请在设置页填写');
       if (!res.ok || !res.body) throw new Error(`生成失败：${res.status}`);

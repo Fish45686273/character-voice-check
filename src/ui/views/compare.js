@@ -1,3 +1,5 @@
+import { referencePanel } from '../voice.js';
+import { distinct } from '../../core/voice-review.js';
 import { h, mount, emptyState } from '../dom.js';
 import { FEATURE_ROWS, extractFeatures, hasEnoughSample } from '../../core/fingerprint.js';
 import { blindTest, SEPARATION_THRESHOLD, CONFIDENCE_THRESHOLD } from '../../core/distance.js';
@@ -17,13 +19,14 @@ export function renderCompare(ctx) {
 
   const usable = analysis.usable;
   if (usable.length < 2) {
-    mount(body, emptyState('compare', '本场至少需要两个有足够台词的角色才能比对。先去排练场说几句。',
+    mount(body, referencePanel(ctx), emptyState('compare', '本场至少需要两个有足够台词的角色才能比对。先去排练场说几句。',
       '去排练', () => actions.go('rehearsal')));
     mount(inspector, h('div', { class: 'hint-box' }, '样本不足时不出报告，避免给出看似精确实则无意义的数字。'));
     return;
   }
 
   mount(body,
+    referencePanel(ctx),
     h('div', { class: 'compare-summary' },
       h('div', { class: 'tiny' }, `本场 ${usable.length} 人参与对比 · 语言最接近`),
       h('strong', {}, `${analysis.matrix.top[0].a} ↔ ${analysis.matrix.top[0].b}`),
@@ -134,7 +137,7 @@ function renderBlindTest(ctx) {
     if (!lines.length) { mount(result, h('div', { class: 'tiny faint' }, '该角色没有台词。')); return; }
 
     const ids = new Set(lines.map((m) => m.id));
-    const probe = extractFeatures(lines.map((m) => m.content), analysis.vocab);
+    const probe = extractFeatures(distinct(lines.map((m) => m.content)), analysis.vocab);
     if (!hasEnoughSample(probe.meta)) {
       mount(result, h('div', { class: 'notice' }, '样本不足（少于 2 句或 20 字），不出判断。'));
       return;
@@ -143,11 +146,11 @@ function renderBlindTest(ctx) {
       const rest = state.messages
         .filter((m) => m.kind === 'dialogue' && m.speaker === f.name && !ids.has(m.id))
         .map((m) => m.content);
-      const r = extractFeatures(rest, analysis.vocab);
+      const r = extractFeatures(distinct(rest, lines.map(m => m.content)), analysis.vocab);
       return { id: f.id, name: f.name, features: r.features, enough: hasEnoughSample(r.meta) };
     }).filter((f) => f.enough);
 
-    if (baselines.length < 2) {
+    if (baselines.length < 2 || !baselines.some(b => b.name === name)) {
       mount(result, h('div', { class: 'notice' }, '剔除被测片段后基线样本不足，不出判断。'));
       return;
     }

@@ -1,3 +1,5 @@
+import { emptyBook, storyView, changeStory } from '../core/story.js';
+import { restoreLocal } from '../core/project.js';
 import * as seed from './seed.js';
 
 // P0：内存 + localStorage。接口形状对齐真实后端，P1 只换这一层。
@@ -61,6 +63,25 @@ function activeScene() {
 }
 
 export const api = {
+  restoreProjects(projects) {
+    const next = clone(state);
+    for (const p of projects) restoreLocal(next,p);
+    localStorage.setItem(KEY,JSON.stringify(next));
+    state = next;
+    for (const fn of listeners) fn(state);
+    return ok(true);
+  },
+  getStory: wid => ok(storyView(state.stories?.['w:'+wid] ?? emptyBook())),
+  changeStory(data) {
+    const key = 'w:' + state.currentWorldId;
+    const book = clone(state.stories?.[key] ?? emptyBook());
+    const view = changeStory(book, activeScene(), state.characters, data, uid('ev'));
+    const next = { ...state, stories: { ...state.stories, [key]: book } };
+    localStorage.setItem(KEY, JSON.stringify(next));
+    state = next;
+    for (const fn of listeners) fn(state);
+    return ok(view);
+  },
   // ── 世界观 ──
   listWorlds: () => ok(state.worlds),
   getCurrentWorldId: () => ok(state.currentWorldId),
@@ -99,6 +120,7 @@ export const api = {
 
   deleteWorld(id) {
     if (state.worlds.length <= 1) throw new Error('至少保留一个世界观');
+    if (state.stories) delete state.stories['w:'+id];
     const sceneIds = state.scenes.filter((s) => s.worldId === id).map((s) => s.id);
     state.worlds = state.worlds.filter((w) => w.id !== id);
     state.worldEntries = state.worldEntries.filter((e) => e.worldId !== id);
@@ -217,8 +239,9 @@ export const api = {
 
   addMessages(list) {
     const sceneId = activeScene()?.id;
+    if (list.some(m => m.sceneId && m.sceneId !== sceneId)) throw new Error('场景已切换');
     const stamped = list.map((m, i) => ({
-      ...m, id: m.id || uid('m'), sceneId: m.sceneId || sceneId, createdAt: Date.now() + i,
+      ...m, witnesses: [...activeScene().participants], id: m.id || uid('m'), sceneId: m.sceneId || sceneId, createdAt: Date.now() + i,
     }));
     state.messages.push(...stamped);
     persist();
@@ -276,7 +299,7 @@ export const api = {
   // 唯一的假数据出口：模型回复。界面上必须标注这是演示数据。
   async generateReply({ speakerId }) {
     const pool = seed.replyPool[speakerId];
-    if (!pool) throw new Error('该角色没有演示台词可用');
+    if (!pool) return { action: '沉默', dialogue: '' };
     await new Promise((r) => setTimeout(r, 420));
     return clone(pool[Math.floor(Math.random() * pool.length)]);
   },

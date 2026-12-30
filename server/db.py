@@ -67,6 +67,11 @@ def now_ms() -> int:
 def init_db():
     with conn() as c:
         c.executescript(SCHEMA)
+        # 旧记录没有在场名单，保留给作者查看，但不猜测谁听过。
+        for table, column, default in (("message", "witnesses", "[]"),
+                                       ("scene", "direction", "{}")):
+            if column not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT NOT NULL DEFAULT '{default}'")
         seeded = c.execute("SELECT value FROM app_state WHERE key='seeded'").fetchone()
         if not seeded:
             _seed(c)
@@ -126,6 +131,7 @@ def _seed(c):
     for i, m in enumerate(MESSAGES):
         c.execute("INSERT INTO message(id,scene_id,speaker,kind,content,created_at) VALUES(?,?,?,?,?,?)",
                   (m["id"], m["sceneId"], m["speaker"], m["kind"], m["content"], base + i))
+    c.execute("UPDATE message SET witnesses=(SELECT participants_json FROM scene WHERE scene.id=message.scene_id)")
     for m in MEMORY:
         c.execute("INSERT INTO memory(id,character_id,world_id,kind,subject,content,visibility,source_scene_id)"
                   " VALUES(?,?,?,?,?,?,?,?)",

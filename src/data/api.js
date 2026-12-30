@@ -3,6 +3,7 @@ import { createRealApi } from './real-api.js';
 
 // 由 FastAPI 托管时走真后端；用静态服务器单开前端时退回 mock，界面会明示。
 export let api = mock.api;
+export let demo = false;
 export let mode = 'mock';
 
 const listeners = new Set();
@@ -19,6 +20,7 @@ export async function initBackend() {
     if (res.ok) {
       const info = await res.json();
       if (info?.ok) {
+        demo = !!info.demo;
         api = createRealApi(notify);
         mode = 'real';
         return { mode, authRequired: !!info.auth_required, version: info.version };

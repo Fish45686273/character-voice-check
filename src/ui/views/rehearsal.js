@@ -1,3 +1,6 @@
+import { listenButton, reader } from '../speech.js';
+import { voiceReport } from '../voice.js';
+import { splitTurn } from '../../core/director.js';
 import { h, mount, avatar, emptyState, highlightHits } from '../dom.js';
 import { icon } from '../icons.js';
 
@@ -6,7 +9,7 @@ function groupMessages(messages) {
   for (const m of messages) {
     if (m.kind === 'director') continue;
     const last = out[out.length - 1];
-    if (last && last.speaker === m.speaker) last.items.push(m);
+    if (last && last.items[0].eventId === m.eventId && last.speaker === m.speaker && last.items.length === 1 && last.items[0].kind === 'action' && m.kind === 'dialogue') last.items.push(m);
     else out.push({ speaker: m.speaker, items: [m] });
   }
   return out;
@@ -47,6 +50,7 @@ function renderGroup(group, ctx, authorName) {
   const checkBar = check ? h('div', { class: 'msg-check' },
     h('span', { class: level === 'pass' ? 'check-pass' : level === 'bad' ? 'check-bad' : 'check-hint' },
       check.summary.text),
+    dialogue.eventId ? h('span', { class: 'tiny muted' }, '已记录 · ' + dialogue.eventId) :
     h('div', { class: 'msg-actions' },
       !mine ? h('button', {
         class: 'btn btn-ghost btn-sm',
@@ -65,10 +69,10 @@ function renderGroup(group, ctx, authorName) {
       h('div', {}, '⚠ 这条疑似被审查拦截，未纳入区分度统计'),
       h('div', { class: 'tiny faint', style: { marginTop: '4px' } },
         '判据：' + check.censor.reasons.join('；') + '。只能识别明显拒绝，模型悄悄抹平描写的情况识别不了。'),
-      h('div', { class: 'notice-actions' },
-        h('button', { class: 'btn btn-sm', onclick: () => actions.rewrite(dialogue.id) }, '换模型重试'),
+      !dialogue.eventId && h('div', { class: 'notice-actions' },
+        h('button', { class: 'btn btn-sm', onclick: () => actions.rewrite(dialogue.id) }, '重写原句'),
         h('button', { class: 'btn btn-sm', onclick: () => actions.editMessage(dialogue.id) }, '手动改写'),
-        h('button', { class: 'btn btn-sm', onclick: () => actions.soften(dialogue.id) }, '降低描写强度')
+        h('button', { class: 'btn btn-sm', onclick: () => actions.rewrite(dialogue.id, '降低描写强度，只写台词') }, '降低描写强度')
       )
     ));
   }
@@ -89,13 +93,37 @@ function renderGroup(group, ctx, authorName) {
       h('div', { class: 'msg-head' },
         h('strong', {}, group.speaker),
         h('span', { class: 'faint tiny' }, mine ? '你' : (char?.identity ?? ''))),
-      bubble, checkBar, notices
+      bubble, checkBar,
+      dialogue && listenButton(dialogue.actor ?? char?.id, () => dialogue.content, '朗读台词'), notices
     )
   );
 }
 
 function renderComposer(ctx) {
   const { state, analysis, actions } = ctx;
+  if (ctx.turn) {
+    const t = ctx.turn;
+    const busy = !!t.controller;
+    const report = h('div', {});
+    function inspect() {
+      const lines = splitTurn(t.text,t.target.name).filter(m => m.kind === 'dialogue').map(m => m.content);
+      const history = t.before ? state.messages.slice(0,state.messages.findIndex(m => m.id === t.before)) : state.messages;
+      mount(report,lines.length ? voiceReport(ctx,t.target,lines,history) : '只有动作，无台词可查');
+    }
+    const button = (label, onclick) => h('button', { class: 'btn btn-sm', onclick }, label);
+    return h('div', { class: 'composer' },
+      h('div', { class: 'composer-top' },
+        h('strong', {}, t.target.name + (busy ? ' · 演绎中' : t.before ? ' · 替换台词草稿' : ' · 草稿')),
+        busy ? button('中断', actions.cancelTurn) : [
+          listenButton(t.target.id, () => splitTurn(t.text,t.target.name).find(m => m.kind === 'dialogue')?.content ?? '', '试听草稿'),
+          button('检查台词', inspect), !t.before && button('见闻与后果', actions.review),
+          button('采纳', actions.accept), button('重试', actions.retry), button('弃用', actions.cancelTurn)]),
+      h('textarea', { class: 'textarea', rows: 3, 'aria-label': '演绎草稿', readonly: busy,
+        oninput: e => { reader.stop(); t.text = e.target.value; report.replaceChildren(); } }, t.text), report,
+      h('div', { class: 'tiny faint' }, (state.story.parallel ? '平行线' : '正史') +
+        (t.before ? ' · 替换旧稿' : ' · ' + (t.review.witnesses ?? state.scene.participants).length + ' 人见闻 · ' +
+          (t.review.effects?.length ?? 0) + ' 项变化') + '。刷新或切场清除草稿，重试保留名单，请重新确认转告与后果。'));
+  }
   const options = analysis.inScene.map((c) =>
     h('option', { value: c.id, selected: c.id === state.namedSpeaker }, c.name));
 
@@ -117,7 +145,7 @@ function renderComposer(ctx) {
     },
   });
 
-  const sendBtn = h('button', { class: 'btn btn-primary', onclick: () => submit() }, '发送');
+  const sendBtn = h('button', { class: 'btn btn-primary', onclick: () => submit() }, '发送并记录');
 
   async function submit() {
     const text = ta.value.trim();
@@ -139,6 +167,8 @@ function renderComposer(ctx) {
 
   return h('div', { class: 'composer' },
     h('div', { class: 'composer-top' },
+      h('button', { class: 'btn btn-sm', onclick: actions.history },
+        state.story.parallel ? '平行线 · 事件与分支' : '正史 · 事件与分支'),
       h('span', { class: 'tiny muted' }, '你扮演'),
       h('strong', { class: 'tiny' }, analysis.authorName ?? '（未设置）'),
       h('span', { class: 'tiny muted' }, '点名'),
@@ -147,6 +177,8 @@ function renderComposer(ctx) {
         'aria-label': '点名下一个发言者',
         onchange: (e) => actions.setNamed(e.target.value),
       }, options),
+      h('button', { class: 'btn btn-sm', onclick: () => actions.step(false) }, '演一步'),
+      h('button', { class: 'btn btn-sm', onclick: () => actions.step(true), title: '优先回应点名，兼顾角色目标和近期发言量' }, '自动选角一步'),
       h('span', { class: actions.backendMode() === 'real' ? 'badge badge-check tiny' : 'badge badge-warn tiny' },
         actions.backendMode() === 'real' ? '已接后端' : '本地演示')
     ),

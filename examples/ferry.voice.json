@@ -1,0 +1,354 @@
+{
+  "format": "voice-world-v1",
+  "name": "渡口疑云",
+  "summary": "江湖镖行，渡口将封。",
+  "active": "gate",
+  "characters": [
+    {
+      "id": "chen",
+      "name": "陈九",
+      "tint": "cinnabar",
+      "identity": "镖局老镖师，跑了二十年北路",
+      "personality": "暴躁、护短、认死理",
+      "speech_style": "短句、粗话、爱用反问",
+      "card": {
+        "self_reference": {
+          "allow": [
+            "老子",
+            "我"
+          ],
+          "deny": [
+            "在下",
+            "本人",
+            "鄙人"
+          ]
+        },
+        "catchphrase": [
+          "他娘的"
+        ],
+        "register_deny": [
+          "然而",
+          "倘若",
+          "方才",
+          "岂非",
+          "甚是"
+        ],
+        "max_sentence_len": 30
+      },
+      "rules": {
+        "address": {
+          "林小满": {
+            "allow": [
+              "小子"
+            ],
+            "deny": [
+              "林公子",
+              "少侠"
+            ]
+          },
+          "苏婉": {
+            "allow": [
+              "姑娘"
+            ],
+            "deny": [
+              "夫人",
+              "小姐"
+            ]
+          }
+        },
+        "knowledge_deny": [
+          "电报",
+          "火枪",
+          "圣旨",
+          "科举"
+        ],
+        "knowledge_notes": "不识字，不能读信；没进过京城",
+        "references": [
+          "他娘的，老子今天就要走！老子倒要看看谁敢拦路！"
+        ]
+      }
+    },
+    {
+      "id": "zhao",
+      "name": "赵铁头",
+      "tint": "amber",
+      "identity": "新来的镖局伙计",
+      "personality": "谨慎",
+      "speech_style": "谦恭、爱用问句",
+      "card": {
+        "self_reference": {
+          "allow": [
+            "小的"
+          ],
+          "deny": [
+            "老子"
+          ]
+        },
+        "catchphrase": [
+          "小的明白"
+        ],
+        "register_deny": [
+          "然而",
+          "倘若",
+          "方才",
+          "岂非"
+        ],
+        "max_sentence_len": 30
+      },
+      "rules": {
+        "address": {
+          "林小满": {
+            "allow": [
+              "小子"
+            ],
+            "deny": [
+              "林公子",
+              "少侠"
+            ]
+          },
+          "苏婉": {
+            "allow": [
+              "姑娘"
+            ],
+            "deny": [
+              "夫人"
+            ]
+          }
+        },
+        "knowledge_deny": [
+          "电报",
+          "火枪",
+          "圣旨"
+        ],
+        "knowledge_notes": "不识字；没进过京城",
+        "references": [
+          "小的明白，您还有其他吩咐吗？小的这就去请掌柜来好吗？"
+        ]
+      }
+    },
+    {
+      "id": "su",
+      "name": "苏婉",
+      "tint": "indigo",
+      "identity": "官家小姐，随父赴任途中滞留镖局",
+      "personality": "克制、守礼、心思细",
+      "speech_style": "长句、文言词、少用感叹",
+      "card": {
+        "self_reference": {
+          "allow": [
+            "小女子",
+            "我"
+          ],
+          "deny": [
+            "老子",
+            "本姑娘"
+          ]
+        },
+        "catchphrase": [],
+        "register_deny": [
+          "他娘的",
+          "老子",
+          "滚"
+        ],
+        "max_sentence_len": 60
+      },
+      "rules": {
+        "address": {
+          "林小满": {
+            "allow": [
+              "公子",
+              "林公子"
+            ],
+            "deny": [
+              "小子"
+            ]
+          },
+          "陈九": {
+            "allow": [
+              "陈镖师",
+              "老镖师"
+            ],
+            "deny": [
+              "老头"
+            ]
+          }
+        },
+        "knowledge_deny": [],
+        "knowledge_notes": "读过书，识得官文",
+        "references": [
+          "倘若阁下不嫌此地简陋，便请稍坐。方才小女子已经备好茶水。"
+        ]
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "yard",
+      "title": "后院",
+      "goal": "藏好信物",
+      "location": "后院",
+      "time": "雨夜",
+      "boundary": "不可动武",
+      "participants": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "authorAs": null,
+      "goals": []
+    },
+    {
+      "id": "gate",
+      "title": "渡口",
+      "goal": "决定是否上船",
+      "location": "渡口",
+      "time": "雨夜",
+      "boundary": "不可动武",
+      "participants": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "authorAs": null,
+      "goals": []
+    }
+  ],
+  "entries": [],
+  "messages": [
+    {
+      "id": "m1",
+      "sceneId": "gate",
+      "speaker": "旁白",
+      "kind": "narration",
+      "content": "船夫敲响了第三遍锣。",
+      "createdAt": 1764500001500,
+      "witnesses": [
+        "chen",
+        "zhao",
+        "su"
+      ]
+    }
+  ],
+  "memory": [],
+  "pending": [],
+  "base": 3,
+  "main": [
+    {
+      "id": "e1",
+      "sceneId": "yard",
+      "title": "后院",
+      "actor": "chen",
+      "speaker": "陈九",
+      "witnesses": [
+        "chen",
+        "zhao"
+      ],
+      "source": null,
+      "rows": [
+        {
+          "kind": "dialogue",
+          "content": "铜印藏在井底。"
+        }
+      ],
+      "effects": [
+        {
+          "owner": "chen",
+          "target": "zhao",
+          "value": "愿意托付镖银"
+        },
+        {
+          "owner": "zhao",
+          "target": "chen",
+          "value": "怀疑他有隐情"
+        }
+      ],
+      "at": 1764500001000
+    },
+    {
+      "id": "e2",
+      "sceneId": "gate",
+      "title": "渡口",
+      "actor": "zhao",
+      "speaker": "赵铁头",
+      "witnesses": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "source": null,
+      "rows": [
+        {
+          "kind": "dialogue",
+          "content": "小的知道了，您还要些别的东西吗？小的陪您去见管家好吗？"
+        }
+      ],
+      "effects": [],
+      "at": 1764500002000
+    },
+    {
+      "id": "e3",
+      "sceneId": "gate",
+      "title": "渡口",
+      "actor": "su",
+      "speaker": "苏婉",
+      "witnesses": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "source": null,
+      "rows": [
+        {
+          "kind": "dialogue",
+          "content": "倘若公子愿意听小女子一言，便请稍候。方才渡船刚刚离岸。"
+        }
+      ],
+      "effects": [],
+      "at": 1764500003000
+    },
+    {
+      "id": "e4",
+      "sceneId": "gate",
+      "title": "渡口",
+      "actor": "chen",
+      "speaker": "陈九",
+      "witnesses": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "source": null,
+      "rows": [
+        {
+          "kind": "dialogue",
+          "content": "他娘的，老子明天就出发！老子可不怕前头那群混账！"
+        }
+      ],
+      "effects": [],
+      "at": 1764500004000
+    }
+  ],
+  "alternate": [
+    {
+      "id": "e5",
+      "sceneId": "gate",
+      "title": "渡口",
+      "actor": "chen",
+      "speaker": "陈九",
+      "witnesses": [
+        "chen",
+        "zhao",
+        "su"
+      ],
+      "source": null,
+      "rows": [
+        {
+          "kind": "dialogue",
+          "content": "倘若阁下愿意先行一步，便请动身。方才小女子已经叫了车马。"
+        }
+      ],
+      "effects": [],
+      "at": 1764500005000
+    }
+  ]
+}

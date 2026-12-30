@@ -1,3 +1,4 @@
+import { distinct } from '../core/voice-review.js';
 import { buildVocabulary, extractFeatures, hasEnoughSample } from '../core/fingerprint.js';
 import { pairMatrix, matrixGrid, blindTest } from '../core/distance.js';
 import { checkConstraints, catchphraseGap, summarize } from '../core/constraints.js';
@@ -14,7 +15,7 @@ function baselineExcluding(messages, name, excludeIds, vocab) {
   const lines = dialoguesOf(messages, name)
     .filter((m) => !excludeIds.has(m.id))
     .map((m) => m.content);
-  return extractFeatures(lines, vocab);
+  return extractFeatures(distinct(lines, messages.filter(m => excludeIds.has(m.id)).map(m => m.content)), vocab);
 }
 
 export function analyze(state) {
@@ -29,7 +30,7 @@ export function analyze(state) {
   }
 
   const inScene = characters.filter((c) => scene.participants.includes(c.id));
-  const byName = new Map(characters.map((c) => [c.name, c]));
+  const byName = new Map([...characters,...inScene].map((c) => [c.name, c]));
   const cards = new Map(inScene.map((c) => [c.name, resolveCard(c, currentWorldId)]));
   const vocab = buildVocabulary([...cards.values()]);
 
@@ -71,13 +72,13 @@ export function analyze(state) {
     if (!censor.suspected && usable.length >= 2) {
       const windowMsgs = dialoguesOf(messages.slice(0, i + 1), msg.speaker).slice(-settings().window);
       const ids = new Set(windowMsgs.map((m) => m.id));
-      const probe = extractFeatures(windowMsgs.map((m) => m.content), vocab);
+      const probe = extractFeatures(distinct(windowMsgs.map((m) => m.content)), vocab);
       if (hasEnoughSample(probe.meta)) {
         const baselines = usable.map((f) => {
           const b = baselineExcluding(messages, f.name, ids, vocab);
           return { id: f.id, name: f.name, features: b.features, enough: hasEnoughSample(b.meta) };
         }).filter((f) => f.enough);
-        if (baselines.length >= 2) {
+        if (baselines.length >= 2 && baselines.some(b => b.name === msg.speaker)) {
           const r = blindTest(probe.features, baselines);
           voice = { ...r, actual: msg.speaker, mismatch: !!r.guess && r.guess.name !== msg.speaker };
         }

@@ -116,6 +116,10 @@ export function renderCharacterDrawer(panel, ctx, characterId) {
         }, state.worlds.map((w) => h('option', { value: w.id, selected: w.id === draft.originWorldId }, `《${w.name}》`)))),
 
       textField('姓名', 'name'),
+      h('label', { class: 'field' }, '参考台词（仅本世界，每行一条，不写人名标签）',
+        h('textarea', { class: 'textarea', rows: 4, 'aria-label': '参考台词',
+          oninput: e => { rules.references = e.target.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean); touch(); }
+        }, (rules.references ?? []).join('\n'))),
       textField('身份', 'identity', '仅进提示词'),
       textField('性格', 'personality', '仅进提示词'),
       textField('说话风格', 'speech_style', '仅进提示词'),

@@ -7,6 +7,7 @@ const MAX_ONSTAGE = 10;
 export function renderSceneDrawer(panel, ctx) {
   const { state, actions } = ctx;
   const draft = JSON.parse(JSON.stringify(state.scene));
+  draft.goals ??= {};
   const world = JSON.parse(JSON.stringify(state.worldEntries));
 
   const bodyHost = h('div', { class: 'drawer-body' });
@@ -55,7 +56,7 @@ export function renderSceneDrawer(panel, ctx) {
             } else {
               draft.participants = draft.participants.filter((p) => p !== c.id);
             }
-            count.textContent = `本场 ${draft.participants.length} / ${MAX_ONSTAGE}`;
+            sync();
           },
         }),
         h('span', { class: 'grow' }, c.name),
@@ -65,10 +66,19 @@ export function renderSceneDrawer(panel, ctx) {
     });
 
     return h('div', {},
-      field('标题', 'title'), field('地点', 'location'), field('时间', 'time'), field('剧情目标', 'goal'),
+      h('button', { class: 'btn btn-sm', onclick: async () => {
+        await actions.createScene(); actions.closeDrawer();
+      } }, '新建空白场景（不保存当前修改）'),
+      field('标题', 'title'), field('地点', 'location'), field('时间', 'time'), field('剧情目标（公开）', 'goal'),
+      field('场景边界（公开）', 'boundary'),
+      h('div', { class: 'tiny faint' }, '场景与世界书对全员公开。秘密请写进知情人的个人记忆。'),
+      state.characters.filter(c => draft.participants.includes(c.id)).map(c =>
+        h('label', { class: 'field' }, c.name + ' · 短期目标（仅本人）',
+          h('input', { class: 'input', value: draft.goals[c.id] ?? '',
+            oninput: e => { draft.goals[c.id] = e.target.value; } }))),
       h('label', { class: 'field' }, h('span', {}, '你扮演'),
         h('select', { class: 'select', onchange: (e) => { draft.authorAs = e.target.value; } },
-          state.characters.map((c) => h('option', { value: c.id, selected: c.id === draft.authorAs }, c.name)))),
+          h('option', { value: '' }, '作者本人'), state.characters.map((c) => h('option', { value: c.id, selected: c.id === draft.authorAs }, c.name)))),
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h3', {}, '本场在场'), count),
         rows,

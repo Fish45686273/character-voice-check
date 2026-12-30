@@ -1,6 +1,10 @@
+import { reader } from './speech.js';
+import { eventMessages } from '../core/story.js';
+import { storyPanel, reviewPanel } from './story.js';
+import { chooseSpeaker, splitTurn } from '../core/director.js';
 import { h, mount, avatar, toast, emptyState } from './dom.js';
 import { icon } from './icons.js';
-import { api, subscribe, resetToSeed, initBackend, mode } from '../data/api.js';
+import { api, subscribe, resetToSeed, initBackend, mode, setToken } from '../data/api.js';
 import { settings, subscribeSettings, applySettings } from '../data/settings.js';
 import { setThresholds } from '../core/distance.js';
 import { isCrossWorld, needsWorldRules } from '../core/card.js';
@@ -38,6 +42,7 @@ let namedSpeaker = null;
 let searchTerm = '';
 let onlyThisWorld = false;
 let pendingRender = false;
+let renderVersion = 0;
 
 const drawer = createFlipDrawer({ drawer: el.drawer, panel: el.drawerPanel, scrim: el.scrim });
 
@@ -54,7 +59,27 @@ const router = createRouter({
 
 const worldName = (id) => state?.worlds.find((w) => w.id === id)?.name ?? '（已删除）';
 
+function scope() {
+  return { sceneId: state.scene.id, worldId: state.currentWorldId, participants: state.scene.participants,
+    revision: state.story.revision };
+}
+
 const actions = {
+  history() {
+    drawer.show(null, panel => storyPanel(panel, ctx()));
+  },
+  review() {
+    drawer.show(null, panel => reviewPanel(panel, ctx(), turn));
+  },
+  async changeStory(op, before) {
+    if (turn) return toast('请先处理草稿');
+    const input = { ...scope(), op, before };
+    try {
+      await api.changeStory(input);
+      drawer.hide();
+      toast(({fork:'已进入平行线',discard:'已回到正史',promote:'已采纳分支，可回退',undo:'已回退'})[op]);
+    } catch (e) { actions.reportError(e); }
+  },
   go: (id) => router.go(id),
   closePanel: () => { if (activePanel) showPanel(null); },
   notify: (msg) => toast(msg),
@@ -70,62 +95,89 @@ const actions = {
   },
   async switchScene(id) { await api.setCurrentScene(id); namedSpeaker = null; },
   async createScene() { await api.createScene(state.currentWorldId); toast('已新建场景'); },
-  async saveWorld(world) { return await api.saveWorld(world); },
+  async saveWorld(world) {
+    if (state.story.parallel) return toast('请先退出平行线再修改书架');
+    return await api.saveWorld(world);
+  },
   async deleteWorld(id) {
+    if (state.story.parallel) return toast('请先退出平行线再修改书架');
+    if (!confirm('删除《'+worldName(id)+'》及其场景、剧情和记忆？请先备份。')) return;
     try { await api.deleteWorld(id); toast('世界观已删除，角色卡保留'); }
     catch (err) { actions.reportError(err); }
   },
 
   openCharacter(id, trigger) {
+    if (state.story.parallel) return toast('平行线共用基础设定，请先退出平行线再修改');
+
     drawer.show(trigger, (panel) => renderCharacterDrawer(panel, ctx(), id));
   },
   openScene(trigger) {
+    if (state.story.parallel) return toast('平行线共用基础设定，请先退出平行线再修改');
+
     drawer.show(trigger, (panel) => renderSceneDrawer(panel, ctx()));
   },
   openWorlds(trigger) {
     drawer.show(trigger, (panel) => renderWorldsDrawer(panel, ctx()));
   },
 
-  async send(text, { instruction = null } = {}) {
-    const m = text.match(/^[（(]([^）)]*)[）)]\s*([\s\S]*)$/);
-    const action = m ? m[1].trim() : '';
-    const dialogue = (m ? m[2] : text).trim();
-    const authorName = analysis.authorName ?? '作者';
-
-    if (text) {
-      const mine = [];
-      if (action) mine.push({ speaker: authorName, kind: 'action', content: action });
-      if (dialogue) mine.push({ speaker: authorName, kind: 'dialogue', content: dialogue });
-      if (mine.length) await api.addMessages(mine);
-    }
-
-    const target = state.characters.find((c) => c.id === namedSpeaker);
-    if (!target) return;
-
-    if (mode !== 'real') {
-      const reply = await api.generateReply({ speakerId: target.id });
-      await api.addMessages([
-        { speaker: target.name, kind: 'action', content: reply.action },
-        { speaker: target.name, kind: 'dialogue', content: reply.dialogue },
-      ]);
-      return;
-    }
-
-    await streamInto(target, instruction);
+  async send(text) {
+    if (turn) return;
+    const scene = state.scene;
+    const mine = splitTurn(text, analysis.authorName ?? '作者');
+    const target = analysis.inScene.find(c => c.id === namedSpeaker);
+    if (!mine.length) return;
+    const actor = analysis.authorName ? scene.authorAs : null;
+    const result = await api.changeStory({ ...scope(), op: 'accept', actor, authored: true, rows: mine });
+    if (state.scene.id !== scene.id) return;
+    state.story = result;
+    if (target && scene.id === state.scene.id) await rehearse(target);
   },
 
-  async rewrite(id) {
-    const msg = state.messages.find((m) => m.id === id);
-    const char = state.characters.find((c) => c.name === msg?.speaker);
-    if (!char) return;
+  step(auto) {
+    const target = auto ? chooseSpeaker(analysis.inScene, state.messages, state.scene)
+      : analysis.inScene.find(c => c.id === namedSpeaker);
+    if (!target) return toast('请先在场景设置中添加可演绎的角色');
+    return rehearse(target);
+  },
+
+  rewrite(id, instruction = '只重写该句台词，不写动作。') {
+    if (state.story.parallel) return toast('平行线不能改写共用旧稿');
+    const msg = state.messages.find(m => m.id === id);
+    const target = analysis.inScene.find(c => c.name === msg?.speaker);
+    if (!target) return toast('该角色不在场');
+    return rehearse(target, id, instruction);
+  },
+
+  cancelTurn() {
+    if (turn?.saving) return;
+    reader.clear();
+    turn?.controller?.abort();
+    turn = turn?.previous ?? null;
+    render();
+  },
+
+  retry() {
+    if (turn && !turn.controller && !turn.saving) return rehearse(turn.target, turn.before, turn.instruction, turn);
+  },
+
+  async accept() {
+    const t = turn;
+    if (!t || t.controller || t.saving) return;
+    const rows = splitTurn(t.text, t.target.name);
+    if (!rows.length) return toast('请填写动作或台词');
+    t.saving = true;
     try {
-      const reply = await api.generateReply({ speakerId: char.id });
-      await api.updateMessage(id, { content: reply.dialogue });
-      toast('已按演示数据重写。P1 接入模型后会带上违规原因重新生成。');
-    } catch (err) { actions.reportError(err); }
+      if (t.before) {
+        await api.updateMessage(t.before, { content: t.text.trim(), sceneId: t.sceneId });
+      } else {
+        await api.changeStory({ ...t.scope, op: 'accept', actor: t.target.id, rows, ...t.review });
+      }
+      if (turn === t) turn = null;
+    } catch (err) { t.saving = false; actions.reportError(err); }
   },
 
   editMessage(id) {
+    if (state.story.parallel) return toast('平行线不能改写共用旧稿');
     const msg = state.messages.find((m) => m.id === id);
     if (!msg) return;
     const ta = h('textarea', { class: 'textarea', rows: '5' }, msg.content);
@@ -140,14 +192,8 @@ const actions = {
       h('div', { class: 'drawer-body' }, ta)));
   },
 
-  async soften(id) {
-    const msg = state.messages.find((m) => m.id === id);
-    if (!msg) return;
-    await api.addMessages([{ speaker: '导演', kind: 'director', content: `对 ${msg.speaker}：降低描写强度后重写上一句。` }]);
-    toast('已记录导演指令。P1 接入模型时会随上下文一起发送。');
-  },
-
   async deleteMessage(id) {
+    if (state.story.parallel) return toast('平行线不能删除共用旧稿');
     const idx = state.messages.findIndex((m) => m.id === id);
     if (idx < 0) return;
     const targets = [state.messages[idx]];
@@ -168,6 +214,7 @@ const actions = {
   },
 
   async confirmPending(ids) {
+    if (state.story.parallel) return toast('请先退出平行线');
     const written = await api.confirmPending(ids);
     toast(`已写回 ${written.length} 条认知`);
   },
@@ -190,6 +237,8 @@ const actions = {
   },
 
   importCharacter() {
+    if (state.story.parallel) return toast('平行线共用基础设定，请先退出平行线再修改');
+
     const input = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
     input.addEventListener('change', async () => {
       const file = input.files?.[0];
@@ -227,67 +276,57 @@ const actions = {
     if (!scenePatch.participants.includes(namedSpeaker)) namedSpeaker = scenePatch.participants[0] ?? null;
   },
 
-  async resetAll() { await resetToSeed(); namedSpeaker = null; toast('已恢复示例数据'); },
+  async resetAll() {
+    if (state.story.parallel) return toast('平行线共用基础设定，请先退出平行线再修改');
+    if (!confirm('恢复示例会清空所有世界、场景和个人数据。已备份并继续？')) return;
+    reader.reset();
+    turn?.controller?.abort();
+    turn = null;
+    await resetToSeed();
+    namedSpeaker = null;
+    toast('已恢复示例数据');
+  },
   backendMode: () => mode,
 };
 
-let aborter = null;
-
-function streamHost(target) {
-  const text = h('div', { class: 'line-dialogue stream-text' });
-  const caret = h('span', { class: 'stream-caret' });
-  text.append(caret);
-  const stop = h('button', { class: 'btn btn-sm', onclick: () => aborter?.abort() }, '中断');
-  const node = h('div', { class: 'msg', dataset: { mine: 'false' } },
-    avatar(target.name, target.tint),
-    h('div', { class: 'msg-main' },
-      h('div', { class: 'msg-head' }, h('strong', {}, target.name), h('span', { class: 'faint tiny' }, '生成中')),
-      h('div', { class: 'bubble' }, text),
-      h('div', { class: 'msg-check' }, h('span', { class: 'tiny faint' }, '模型输出中'), stop)));
-  el.stageBody.append(node);
-  el.stageBody.scrollTop = el.stageBody.scrollHeight;
-  return { node, text, caret, stop };
-}
-
-async function streamInto(target, instruction) {
-  aborter = new AbortController();
-  const ui = streamHost(target);
-  let acc = '';
+// 草稿只存在当前页面。即使底层请求无法取消，也不接收迟到的结果。
+let turn = null;
+async function rehearse(target, before = null, instruction = null, previous = null) {
+  if (turn !== previous) return toast('请先处理当前草稿');
+  const { id: sceneId, participants } = state.scene;
+  const controller = new AbortController();
+  const review = previous?.review.witnesses ? { witnesses: previous.review.witnesses } : {};
+  const t = turn = { scope: scope(), review, sceneId, participants, controller, previous,
+    target, before, instruction, text: '' };
+  render();
   try {
-    const final = await api.streamReply({
-      speakerId: target.id, instruction, signal: aborter.signal,
-      onDelta: (t) => {
-        acc += t;
-        ui.caret.remove();
-        ui.text.textContent = acc;
-        ui.text.append(ui.caret);
-        el.stageBody.scrollTop = el.stageBody.scrollHeight;
-      },
-    });
-    ui.node.remove();
-    const rows = [];
-    if (final.reply.action) rows.push({ speaker: target.name, kind: 'action', content: final.reply.action });
-    rows.push({ speaker: target.name, kind: 'dialogue', content: final.reply.dialogue });
-    await api.addMessages(rows);
-    if (final.censor?.suspected) toast('这条疑似被审查拦截，已标记且不计入区分度统计');
+    const speakerId = target.id;
+    const result = mode === 'real'
+      ? await api.streamReply({ ...t.scope, speakerId, before, instruction, signal: controller.signal,
+          onDelta: chunk => {
+            if (turn !== t) return;
+            t.text += chunk;
+            const live = el.stageFoot.querySelector('textarea');
+            if (live) live.value = t.text;
+          } })
+      : { reply: await api.generateReply({ speakerId }) };
+    if (turn !== t) return;
+    const { action, dialogue } = result.reply;
+    t.text = ((action && !before ? '（' + action + '）' : '') + (dialogue || '')).trim();
+    if (!t.text) throw new Error('没有可用内容，请重试');
+    t.controller = t.previous = null;
+    if (result.censor?.suspected) toast('疑似模型拒答，请检查草稿');
   } catch (err) {
-    ui.node.remove();
-    if (err.name === 'AbortError') {
-      if (acc.trim()) {
-        await api.addMessages([{ speaker: target.name, kind: 'dialogue', content: acc.trim() }]);
-        toast('已中断，保留已生成的部分');
-      } else toast('已中断');
-    } else {
-      actions.reportError(err);
-    }
-  } finally {
-    aborter = null;
+    if (turn !== t) return;
+    turn = previous;
+    actions.reportError(err);
   }
+  render();
 }
 
 function ctx() {
   return {
-    state, analysis, actions,
+    state, analysis, actions, turn,
     body: el.stageBody, foot: el.stageFoot,
     head: el.stageHead, inspector: el.inspectorBody,
   };
@@ -358,7 +397,7 @@ function renderHead() {
   el.inspector.querySelector('h2').textContent = panelTitles[v.id];
   mount(el.stageHead,
     h('div', { class: 'head-titles' },
-      h('h1', {}, v.id === 'rehearsal' ? (s?.title ?? '未命名场景') : titles[v.id]),
+      h('h1', {}, (state.story.parallel ? '平行线 · ' : '') + (v.id === 'rehearsal' ? (s?.title ?? '未命名场景') : titles[v.id])),
       h('div', { class: 'tiny faint' },
         v.id === 'rehearsal' && s
           ? `${s.location} · ${s.time} · 目标：${s.goal}`
@@ -372,6 +411,14 @@ function renderHead() {
 
 function render() {
   if (!state) return;
+  if (turn && (turn.scope.revision !== state.story.revision || turn.sceneId !== state.scene?.id ||
+      JSON.stringify(turn.participants) !== JSON.stringify(state.scene.participants))) {
+    turn.controller?.abort();
+    turn = null;
+    toast('场景已变化，已清除临时演绎');
+  }
+  reader.stop();
+  reader.enter(state.currentWorldId,state.scene?.id,state.story.parallel,state.story.revision);
   analysis = analyze(state);
   const parts = state.scene?.participants ?? [];
   if (!namedSpeaker || !parts.includes(namedSpeaker)) namedSpeaker = parts[0] ?? null;
@@ -390,7 +437,10 @@ function scheduleRender() {
     if (done) return;
     done = true;
     pendingRender = false;
-    state = await loadState();
+    const version = ++renderVersion;
+    const fresh = await loadState();
+    if (version !== renderVersion) return;
+    state = fresh;
     render();
   };
   requestAnimationFrame(run);
@@ -399,14 +449,18 @@ function scheduleRender() {
 
 async function loadState() {
   const currentWorldId = await api.getCurrentWorldId();
-  const [worlds, characters, scene] = await Promise.all([
+  const [worlds, library, scene] = await Promise.all([
     api.listWorlds(), api.listCharacters(), api.getScene(),
   ]);
-  const [worldEntries, scenes, messages, memory, pending] = await Promise.all([
+  const [worldEntries, scenes, messages, memory, pending, story] = await Promise.all([
     api.listWorld(currentWorldId), api.listScenes(currentWorldId),
-    api.listMessages(scene?.id), api.listMemory(null, currentWorldId), api.listPending(currentWorldId),
+    api.listMessages(scene?.id), api.listMemory(null, currentWorldId), api.listPending(currentWorldId), api.getStory(currentWorldId),
   ]);
-  return { worlds, currentWorldId, characters, scene, scenes, worldEntries, messages, memory, pending };
+  // 恢复的角色以独立副本为边界，避免同名角色干扰原作的语言统计。
+  const characters = library.filter(c => currentWorldId.startsWith('copy_')
+    ? c.originWorldId === currentWorldId : !c.originWorldId?.startsWith('copy_'));
+  messages.push(...eventMessages(story, scene?.id));
+  return { worlds, currentWorldId, characters, scene, scenes, worldEntries, messages, memory, pending, story };
 }
 
 const panels = [
@@ -462,13 +516,25 @@ subscribeSettings((s) => {
 });
 
 (async function boot() {
-  await initBackend();
+  const backend = await initBackend();
   applySettings();
   setThresholds({ separation: settings().separation, confidence: settings().confidence });
   mount(el.toggleLibrary, icon('menu', 18));
   mount(el.toggleInspector, icon('panel', 15), '检查');
   mount(el.openScene, icon('scene', 15), '场景设置与世界书');
-  state = await loadState();
+  try {
+    state = await loadState();
+  } catch (error) {
+    const password = h('input',{class:'input',type:'password',autocomplete:'off','aria-label':'服务访问口令'});
+    mount(el.stageBody,h('div',{class:'card'},
+      h('h2',{},'暂时无法载入项目'),h('p',{},error.message),
+      backend.authRequired && h('label',{class:'field'},'服务访问口令',password),
+      h('button',{class:'btn',onclick:() => {
+        if (backend.authRequired) setToken(password.value.trim());
+        location.reload();
+      }},'重新载入')));
+    return;
+  }
   namedSpeaker = state.scene?.participants?.[0] ?? null;
   render();
   syncResponsive();

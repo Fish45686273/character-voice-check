@@ -1,11 +1,11 @@
 {
   "name": "voice-check",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "角色语言体检台 — 给中文网文作者的角色语言区分度工具",
+  "description": "角色导演台 — 中文小说多角色排练、剧情分支与语言风格分析",
   "scripts": {
-    "test": "node --test tests/core.test.js tests/card.test.js",
+    "test": "node --test tests/core.test.js tests/card.test.js tests/speech.test.js",
     "serve": "node scripts/serve.js",
     "test:ui": "node scripts/check-ui.mjs"
   },

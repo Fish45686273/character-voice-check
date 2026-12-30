@@ -1,0 +1,114 @@
+Release candidate source 31ffed5ef9b0186493437a4467aa21ca8ba99542 (clean git archive, Linux Chromium)
+No real text or speech providers. Browser speech uses test noise and intercepted HTTP responses.
+$ npm test
+
+> voice-check@1.1.0 test
+> node --test tests/core.test.js tests/card.test.js tests/speech.test.js
+
+✔ 本世界观下解析出完整约束 (2.273064ms)
+✔ 跨世界观只带本体，世界约束为空 (0.740926ms)
+✔ 为新世界单独配置后生效，且不污染原世界 (5.952225ms)
+✔ 跨世界观判定与待配置提示 (0.398841ms)
+✔ 无出身世界观的角色不判为跨世界 (0.262405ms)
+✔ 缺字段时给出安全默认值，不抛错 (0.334173ms)
+✔ 字段分类不重叠且覆盖全部约束项 (0.292811ms)
+✔ segment 按句末标点切分 (11.744237ms)
+✔ segment 引号内不切分 (2.331081ms)
+✔ segment 省略号成句 (0.460133ms)
+✔ segment 空输入不产生空句 (0.293162ms)
+✔ sentenceLength 排除标点 (1.524326ms)
+✔ countOccurrences 返回全部位置 (0.298199ms)
+✔ 词表取并集，保证各角色特征维度对齐 (10.439832ms)
+✔ 粗话角色与文言角色在语域维度上分离 (2.84838ms)
+✔ 空样本被判定为样本不足 (0.939104ms)
+✔ 相同指纹距离为零 (6.303192ms)
+✔ 盲测能把陈九的台词判回陈九 (6.618778ms)
+✔ 两个几乎相同的角色被判为分不开，不硬猜 (38.793923ms)
+✔ 混淆矩阵按危险程度排序并给出 Top3 (2.715439ms)
+✔ 硬约束命中自称与语域，并给出原文位置 (0.984693ms)
+✔ 硬约束命中知识边界与称呼 (0.615066ms)
+✔ 句长超限被捕获 (0.490118ms)
+✔ 合规台词零命中 (0.279762ms)
+✔ 口头禅缺席是弱提示而非违规 (0.371981ms)
+✔ 元语言拒绝被识别 (1.920002ms)
+✔ 角色台词里的我不能不被误判 (0.248444ms)
+✔ 正常台词不触发拦截 (0.340643ms)
+✔ 三种明确格式都能解析 (0.812453ms)
+✔ 无标记片段不猜，交作者指派 (0.254944ms)
+✔ 未知说话人不被强行接受 (0.209175ms)
+✔ 导出为正文式，动作转叙述句台词加引号 (14.653187ms)
+✔ 关闭动作后只留台词 (0.396668ms)
+✔ 同样输入必得同样输出（可复算） (0.698773ms)
+✔ 自动选角优先回应点名，排除作者，考虑目标 (2.558853ms)
+✔ 平行线替换时间线，撤销采纳恢复原见闻，不覆盖旧稿 (1.753791ms)
+✔ 三人独立参考台词与留出样本对应，串音、前后漂移和硬规则独立可查 (35.012049ms)
+✔ 同句换标点、重复参考、过短样本和异世界均不做虚假判断 (2.427565ms)
+✔ 成稿仅允许动作、旁白和台词 (0.692122ms)
+✔ 结构白名单拒绝原型键、陌生配置、重复及失效引用，恢复隔离重编号 (20.815989ms)
+✔ 渡口样例可直接恢复，正史与平行线给出不同参考盲测结论 (24.498244ms)
+✔ 测试音是非空 PCM WAV，音色与语速可切换 (24.189629ms)
+✔ 未启用与关闭均无请求，缓存按人物、台词、配置、世界、分支、版本和场景隔离 (3.117385ms)
+✔ 延迟返回的已取消请求不播放、不缓存，失败后可以重试 (2.168345ms)
+✔ 只准显式回环地址，禁重定向、凭据、查询串和非 WAV 返回 (88.094259ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1132.777592
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+$ python -m unittest discover -s tests -v
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_ferry_example (test_director.Director.test_ferry_example) ... ok
+test_legacy (test_director.Director.test_legacy) ... ok
+test_local_guard_and_demo (test_director.Director.test_local_guard_and_demo) ... ok
+test_portable_project_atomic_restore (test_director.Director.test_portable_project_atomic_restore) ... ok
+test_silent_action (test_director.Director.test_silent_action) ... ok
+test_story_paths (test_director.Director.test_story_paths) ... ok
+test_switch_endpoint (test_director.Director.test_switch_endpoint) ... ok
+test_witnesses_and_worlds (test_director.Director.test_witnesses_and_worlds) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.192s
+
+OK
+$ python -I offline.py --port 8041
+Offline demo: http://127.0.0.1:8041/   Ctrl+C to stop
+$ STATIC_PORT=8041 PYTHONPATH=. python scripts/check-director.py
+8027 PASS scene settings / interrupt / retry / discard / auto step / edit / accept / reload
+8027 PASS audience / directional effects / fork / discard / promote / undo / second scene / 3 speakers
+8027 PASS reference samples / draft evidence / blind test / clean TXT / alternate / reject broken batch / restore two copies / reload
+8027 PASS speech off / mock WAV playback / stop / URL guard / failure + retry / cache / change voice / accepted dialogue / disable / empty world
+8041 PASS scene settings / interrupt / retry / discard / auto step / edit / accept / reload
+8041 PASS audience / directional effects / fork / discard / promote / undo / second scene / 3 speakers
+8041 PASS reference samples / draft evidence / blind test / clean TXT / alternate / reject broken batch / restore two copies / reload
+8041 PASS speech off / mock WAV playback / stop / URL guard / failure + retry / cache / change voice / accepted dialogue / disable / empty world
+Playwright module and Chromium path supplied by local runtime
+
+> voice-check@1.1.0 test:ui
+> node scripts/check-ui.mjs
+
+1440px ✓
+1280px ✓
+1100px ✓
+900px ✓
+767px ✓
+390px ✓
+360px ✓
+320px ✓
+界面回归测试通过
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+Separate startup smoke test in a fresh extracted directory
+run.py PASS isolated SQLite / password gate / no configured model error
+demo_director.py PASS temporary SQLite / offline simulated generation / draft

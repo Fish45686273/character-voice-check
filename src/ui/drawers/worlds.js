@@ -46,6 +46,7 @@ export function renderWorldsDrawer(panel, ctx) {
         class: 'btn btn-primary',
         onclick: async () => {
           const name = nameInput.value.trim();
+          if (state.story.parallel) return actions.notify("请先退出平行线再新建世界");
           if (!name) { actions.reportError(new Error('书名不能为空')); return; }
           if (state.worlds.some((w) => w.name === name)) { actions.reportError(new Error('已有同名世界观')); return; }
           const created = await actions.saveWorld({ name, summary: summaryInput.value.trim() });

@@ -5,9 +5,9 @@ from fastapi import FastAPI, Request, HTTPException, Body
 from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db, llm, prompt
+from . import config, db, llm, prompt, story, project
 
-app = FastAPI(title="角色语言体检台", version=config.VERSION)
+app = FastAPI(title="角色导演台", version=config.VERSION)
 
 
 @app.on_event("startup")
@@ -17,10 +17,25 @@ def _startup():
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
+    origin = request.headers.get("origin")
+    host = request.headers.get("host", "")
+    if request.url.path.startswith("/api/"):
+        if request.url.hostname not in {"127.0.0.1", "localhost", "::1", "testserver"} and not config.ACCESS_TOKEN:
+            return JSONResponse({"detail": "非本机访问需要配置访问口令"}, status_code=403)
+        if origin and origin != f"{request.url.scheme}://{host}":
+            return JSONResponse({"detail": "不接受跨站请求"}, status_code=403)
     # 静态页不含数据；数据与模型调用全在 /api 后面，口令只守这里
     if config.ACCESS_TOKEN and request.url.path.startswith("/api/") and request.url.path != "/api/health":
         if request.headers.get("x-access-token", "") != config.ACCESS_TOKEN:
             return JSONResponse({"detail": "访问口令不正确"}, status_code=401)
+    # 平行线只可写入自己的事件。世界书、旧稿、手工记忆均属于共享基底。
+    if request.method in {"POST", "PUT", "DELETE", "PATCH"} and request.url.path.startswith("/api/"):
+        if request.url.path.rstrip("/") not in {"/api/story", "/api/restore-projects", "/api/generate", "/api/current-world",
+                                                "/api/current-scene", "/api/model-config", "/api/model-test"}:
+            with db.conn() as c:
+                wid = db.get_state(c, "current_world_id")
+                if wid and story.read(c, wid)["alt"] is not None:
+                    return JSONResponse({"detail": "请先退出平行线再修改共用资料"}, status_code=409)
     return await call_next(request)
 
 
@@ -40,7 +55,7 @@ def scene_out(r: dict) -> dict:
     return {
         "id": r["id"], "worldId": r["world_id"], "title": r["title"], "location": r["location"],
         "time": r["time"], "goal": r["goal"], "participants": json.loads(r["participants_json"] or "[]"),
-        "authorAs": r["author_as"],
+        "authorAs": r["author_as"], **json.loads(r["direction"]),
     }
 
 
@@ -53,7 +68,7 @@ def active_scene(c):
     wid = db.get_state(c, "current_world_id")
     mapping = db.get_state(c, "current_scene_by_world", {})
     sid = mapping.get(wid)
-    r = c.execute("SELECT * FROM scene WHERE id=?", (sid,)).fetchone()
+    r = c.execute("SELECT * FROM scene WHERE id=? AND world_id=?", (sid, wid)).fetchone()
     if not r:
         r = c.execute("SELECT * FROM scene WHERE world_id=? LIMIT 1", (wid,)).fetchone()
     return dict(r) if r else None
@@ -61,7 +76,7 @@ def active_scene(c):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": app.version, "auth_required": bool(config.ACCESS_TOKEN)}
+    return {"ok": True, "version": app.version, "auth_required": bool(config.ACCESS_TOKEN), "demo": config.DEMO}
 
 
 # ── 世界观 ──
@@ -121,6 +136,7 @@ def delete_world(wid: str):
     with db.conn() as c:
         if c.execute("SELECT COUNT(*) n FROM world").fetchone()["n"] <= 1:
             raise HTTPException(400, "至少保留一个世界观")
+        c.execute("DELETE FROM app_state WHERE key=?", ("story:"+wid,))
         sids = [r["id"] for r in c.execute("SELECT id FROM scene WHERE world_id=?", (wid,))]
         for sid in sids:
             c.execute("DELETE FROM message WHERE scene_id=?", (sid,))
@@ -282,12 +298,22 @@ def save_scene(payload: dict = Body(...)):
         if not cur:
             raise HTTPException(404, "没有可编辑的场景")
         parts = payload.get("participants", json.loads(cur["participants_json"] or "[]"))
+        if payload.get("id", cur["id"]) != cur["id"]:
+            raise HTTPException(409, "场景已切换")
+        if not isinstance(parts, list) or not all(isinstance(i, str) for i in parts) or len(set(parts)) != len(parts):
+            raise HTTPException(400, "在场名单无效")
+        direction = json.loads(cur["direction"])
+        goals = payload.get("goals", direction.get("goals", {}))
+        boundary = payload.get("boundary", direction.get("boundary", ""))
+        if not isinstance(goals, dict) or not isinstance(boundary, str) or not all(isinstance(g, str) for g in goals.values()):
+            raise HTTPException(400, "场景边界或目标无效")
+        direction = {"boundary": boundary, "goals": {i: goals[i] for i in parts if i in goals}}
         if len(parts) > 10:
             raise HTTPException(400, "一场最多 10 人")
-        c.execute("UPDATE scene SET title=?,location=?,time=?,goal=?,participants_json=?,author_as=? WHERE id=?",
+        c.execute("UPDATE scene SET title=?,location=?,time=?,goal=?,participants_json=?,author_as=?,direction=? WHERE id=?",
                   (payload.get("title", cur["title"]), payload.get("location", cur["location"]),
                    payload.get("time", cur["time"]), payload.get("goal", cur["goal"]),
-                   json.dumps(parts), payload.get("authorAs", cur["author_as"]), cur["id"]))
+                   json.dumps(parts), payload.get("authorAs", cur["author_as"]), json.dumps(direction), cur["id"]))
         return scene_out(dict(c.execute("SELECT * FROM scene WHERE id=?", (cur["id"],)).fetchone()))
 
 
@@ -324,20 +350,27 @@ def list_messages(scene_id: str | None = None):
     with db.conn() as c:
         rs = rows(c, "SELECT * FROM message WHERE ? IS NULL OR scene_id=? ORDER BY created_at", (scene_id, scene_id))
     return [{"id": r["id"], "sceneId": r["scene_id"], "speaker": r["speaker"], "kind": r["kind"],
-             "content": r["content"], "createdAt": r["created_at"]} for r in rs]
+             "content": r["content"], "createdAt": r["created_at"], "witnesses": json.loads(r["witnesses"])} for r in rs]
 
 
 @app.post("/api/messages")
 def add_messages(payload: list[dict] = Body(...)):
     out = []
     with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
         s = active_scene(c)
-        base = db.now_ms()
+        if not s:
+            raise HTTPException(409, "场景已切换")
+        base = max(db.now_ms(), c.execute("SELECT COALESCE(MAX(created_at),0)+1 FROM message WHERE scene_id=?", (s["id"],)).fetchone()[0])
         for i, m in enumerate(payload):
             mid = m.get("id") or db.uid("m")
             sid = m.get("sceneId") or (s["id"] if s else None)
-            c.execute("INSERT OR REPLACE INTO message(id,scene_id,speaker,kind,content,created_at) VALUES(?,?,?,?,?,?)",
-                      (mid, sid, m.get("speaker", ""), m.get("kind", "dialogue"), m.get("content", ""), base + i))
+            if sid != s["id"] or m.get("participants", json.loads(s["participants_json"])) != json.loads(s["participants_json"]):
+                raise HTTPException(409, "场景或在场名单已变化，请刷新")
+            if c.execute("SELECT 1 FROM message WHERE id=?", (mid,)).fetchone():
+                raise HTTPException(409, "消息已存在")
+            c.execute("INSERT INTO message(id,scene_id,speaker,kind,content,created_at,witnesses) VALUES(?,?,?,?,?,?,?)",
+                      (mid, sid, m.get("speaker", ""), m.get("kind", "dialogue"), m.get("content", ""), base + i, s["participants_json"]))
             out.append({"id": mid, "sceneId": sid, "speaker": m.get("speaker", ""), "kind": m.get("kind", "dialogue"),
                         "content": m.get("content", ""), "createdAt": base + i})
     return out
@@ -349,6 +382,8 @@ def update_message(mid: str, payload: dict = Body(...)):
         r = c.execute("SELECT * FROM message WHERE id=?", (mid,)).fetchone()
         if not r:
             raise HTTPException(404, "消息不存在")
+        if payload.get("sceneId") and (payload["sceneId"] != r["scene_id"] or active_scene(c)["id"] != r["scene_id"]):
+            raise HTTPException(409, "场景已变化")
         c.execute("UPDATE message SET content=?, kind=? WHERE id=?",
                   (payload.get("content", r["content"]), payload.get("kind", r["kind"]), mid))
         r = c.execute("SELECT * FROM message WHERE id=?", (mid,)).fetchone()
@@ -361,7 +396,7 @@ def delete_message(mid: str):
     with db.conn() as c:
         r = c.execute("SELECT * FROM message WHERE id=?", (mid,)).fetchone()
         removed = {"id": r["id"], "sceneId": r["scene_id"], "speaker": r["speaker"], "kind": r["kind"],
-                   "content": r["content"], "createdAt": r["created_at"]} if r else None
+                   "content": r["content"], "createdAt": r["created_at"], "witnesses": json.loads(r["witnesses"])} if r else None
         orphaned = rows(c, "SELECT * FROM pending WHERE source_message_id=?", (mid,))
         c.execute("DELETE FROM message WHERE id=?", (mid,))
         c.execute("DELETE FROM pending WHERE source_message_id=?", (mid,))
@@ -376,8 +411,8 @@ def restore_message(payload: dict = Body(...)):
     with db.conn() as c:
         r = payload.get("removed")
         if r:
-            c.execute("INSERT OR REPLACE INTO message(id,scene_id,speaker,kind,content,created_at) VALUES(?,?,?,?,?,?)",
-                      (r["id"], r["sceneId"], r["speaker"], r["kind"], r["content"], r.get("createdAt", db.now_ms())))
+            c.execute("INSERT OR IGNORE INTO message(id,scene_id,speaker,kind,content,created_at,witnesses) VALUES(?,?,?,?,?,?,?)",
+                      (r["id"], r["sceneId"], r["speaker"], r["kind"], r["content"], r.get("createdAt", db.now_ms()), json.dumps(r.get("witnesses", []))))
         for p in payload.get("orphaned") or []:
             c.execute("INSERT OR REPLACE INTO pending(id,world_id,character_id,kind,subject,content,visibility,"
                       "source_message_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -430,6 +465,8 @@ def get_model_config():
 
 @app.put("/api/model-config")
 def put_model_config(payload: dict = Body(...)):
+    if config.DEMO:
+        raise HTTPException(403, "离线演示不保存模型设置")
     config.set_model_config(payload.get("base_url"), payload.get("model"), payload.get("api_key"))
     return config.model_config()
 
@@ -439,11 +476,34 @@ async def model_test():
     return await llm.test_connection()
 
 
+@app.post("/api/restore-projects")
+def restore_projects(payload: list[dict] = Body(...)):
+    story.require(1 <= len(payload) <= 10 and len(json.dumps(payload,ensure_ascii=False).encode()) <= 20000000,
+                  "最多十个世界，总计不超过 20 MB")
+    with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
+        return [project.restore(c, raw) for raw in payload]
+
+
+@app.get("/api/story")
+def story_state(world_id: str):
+    with db.conn() as c:
+        return story.view(story.read(c, world_id))
+
+
+@app.post("/api/story")
+def story_change(payload: dict = Body(...)):
+    with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
+        return story.apply(c, scene_out(active_scene(c)), payload)
+
+
 @app.post("/api/generate")
 async def generate(payload: dict = Body(...)):
     speaker_id = payload.get("speakerId")
     instruction = payload.get("instruction")
     with db.conn() as c:
+        c.execute("BEGIN")
         s = active_scene(c)
         if not s:
             raise HTTPException(400, "没有活动场景")
@@ -454,14 +514,38 @@ async def generate(payload: dict = Body(...)):
             raise HTTPException(404, "角色不存在")
         speaker = char_out(dict(sp))
         parts = json.loads(s["participants_json"] or "[]")
+        if payload.get("sceneId", s["id"]) != s["id"] or payload.get("participants", parts) != parts:
+            raise HTTPException(409, "场景已变化，请刷新")
+        if speaker_id not in parts:
+            raise HTTPException(403, "只能点名在场角色")
         participants = [char_out(dict(r)) for r in
                         c.execute(f"SELECT * FROM character WHERE id IN ({','.join('?' * len(parts))})", parts).fetchall()] if parts else []
         entries = [entry_out(r) for r in c.execute("SELECT * FROM world_entry WHERE world_id=?", (wid,))]
-        msgs = [{"speaker": r["speaker"], "kind": r["kind"], "content": r["content"]}
-                for r in c.execute("SELECT * FROM message WHERE scene_id=? ORDER BY created_at", (s["id"],))]
+        book = story.read(c, wid)
+        if book['revision'] or 'revision' in payload:
+            story.check(book, scene_out(s), payload)
+        msgs = []
+        before = payload.get("before")
+        for r in c.execute("SELECT * FROM message WHERE scene_id=? ORDER BY created_at,rowid", (s["id"],)):
+            if before and r["id"] == before:
+                if r["speaker"] != speaker["name"] or speaker_id not in json.loads(r["witnesses"]):
+                    raise HTTPException(409, "不能代写他人或未知见闻")
+                break
+            if speaker_id in json.loads(r["witnesses"]) and r["kind"] in ("action", "dialogue", "narration"):
+                msgs.append(dict(r))
+        else:
+            if before:
+                raise HTTPException(409, "原句已变化")
         mem = [{"characterId": r["character_id"], "kind": r["kind"], "subject": r["subject"],
                 "content": r["content"], "visibility": r["visibility"]}
                for r in c.execute("SELECT * FROM memory WHERE world_id=?", (wid,))]
+        if not before:
+            turns, notes = story.context(c, book, s['id'], speaker_id)
+            msgs.extend(turns)
+            mem.extend(dict(characterId=speaker_id, kind='experience', subject='',
+                            visibility='public', content=note) for note in notes)
+        else:
+            story.require(book['alt'] is None, '平行线不能修改共用旧稿')
         author = c.execute("SELECT name FROM character WHERE id=?", (s["author_as"],)).fetchone()
 
     chat = prompt.build_messages(

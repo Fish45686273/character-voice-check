@@ -1,7 +1,8 @@
+import { speechSettings } from '../speech.js';
 import { h, mount } from '../dom.js';
 import { icon } from '../icons.js';
 import { settings, updateSettings, resetSettings, DEFAULTS } from '../../data/settings.js';
-import { api, mode, getToken, setToken } from '../../data/api.js';
+import { api, mode, demo, getToken, setToken } from '../../data/api.js';
 
 function slider(label, key, min, max, step, fmt, hint) {
   const s = settings();
@@ -24,7 +25,7 @@ function slider(label, key, min, max, step, fmt, hint) {
 function modelForm() {
   const base = h('input', { class: 'input', placeholder: 'https://api.deepseek.com/v1' });
   const model = h('input', { class: 'input', placeholder: 'deepseek-chat' });
-  const key = h('input', { class: 'input', type: 'password', placeholder: '留空则不修改已保存的密钥', autocomplete: 'off' });
+  const key = h('input', { class: 'input', type: 'password', placeholder: '换地址需重填密钥', autocomplete: 'off' });
   const token = h('input', { class: 'input', type: 'password', placeholder: '服务端 ACCESS_TOKEN，本机可留空', autocomplete: 'off' });
   const status = h('div', { class: 'tiny faint', style: { marginTop: '8px' } }, '密钥只存在服务端，不回传浏览器。');
   token.value = getToken();
@@ -32,7 +33,7 @@ function modelForm() {
   api.getModelConfig().then((cfg) => {
     base.value = cfg.base_url || '';
     model.value = cfg.model || '';
-    key.placeholder = cfg.has_key ? '已配置密钥，留空则不修改' : '尚未配置密钥';
+    key.placeholder = cfg.has_key ? '已配置，换地址需重填' : '尚未配置密钥';
   }).catch((e) => { status.textContent = e.message; });
 
   const preset = (url, name) => h('button', {
@@ -54,7 +55,9 @@ function modelForm() {
         onclick: async () => {
           try {
             setToken(token.value.trim());
-            await api.setModelConfig({ base_url: base.value.trim(), model: model.value.trim(), api_key: key.value.trim() || undefined });
+            const saved = await api.setModelConfig({ base_url: base.value.trim(), model: model.value.trim(), api_key: key.value.trim() || undefined });
+            key.value = '';
+            key.placeholder = saved.has_key ? '已配置，换地址需重填' : '尚未配置密钥';
             status.textContent = '已保存到服务端进程。重启后以 .env 为准。';
           } catch (e) { status.textContent = e.message; }
         },
@@ -141,11 +144,12 @@ export function renderSettings(ctx) {
           '调低阈值会让更多角色被判「分得开」，但误判也更多。没有免费的准确率。')
       ),
 
+      speechSettings(ctx),
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h3', {}, '模型接入'),
           h('span', { class: mode === 'real' ? 'badge badge-check' : 'badge badge-warn' },
             mode === 'real' ? '后端已连接' : '未接后端')),
-        mode === 'real' ? modelForm() : h('div', { class: 'notice' },
+        demo ? h('p',{},'临时演示库，退出服务即清空。模型连接已禁用。') : mode === 'real' ? modelForm() : h('div', { class: 'notice' },
           '当前由静态服务器托管，排练用的是演示数据。运行 python run.py 后由 FastAPI 托管，即可接入真实模型。')
       ),
 
@@ -174,7 +178,7 @@ export function renderSettings(ctx) {
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h3', {}, '数据与重置'), icon('reset', 16)),
         h('div', { class: 'tiny muted', style: { marginBottom: '10px' } },
-          mode === 'real'
+          demo ? '临时演示库，退出服务即清空，请先备份。' : mode === 'real'
             ? '角色、场景与对话保存在后端数据库。生成台词时，相关上下文会发送到配置的模型服务。'
             : '演示数据和外观设置保存在当前浏览器。'),
         h('div', { class: 'stack' },
@@ -197,7 +201,7 @@ export function renderSettings(ctx) {
         h('div', {}, '软性走偏 — 判断不了'),
         h('div', {}, '审查拦截 — 只抓明显拒绝'))),
     h('div', { class: 'hint-box' },
-      mode === 'real'
+      demo ? '当前使用模拟模型，退出前请备份。' : mode === 'real'
         ? '当前使用 FastAPI 和 SQLite。请先配置模型服务，再生成角色回复。'
         : '当前由静态服务器托管，排练用演示数据。运行 python run.py 即可接入真实模型与 SQLite。')
   );

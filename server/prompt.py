@@ -72,7 +72,7 @@ def build_messages(*, speaker: dict, world: dict, scene: dict, participants: lis
             rel = next((m["content"] for m in memory
                         if m["characterId"] == speaker["id"] and m["subject"] == o["name"]
                         and m["kind"] == "relation"), None)
-            lines.append(f"  {o['name']}：{o.get('identity', '')}" + (f"；你对他的看法：{rel}" if rel else ""))
+            lines.append(f"  {o['name']}" + (f"；你对他的看法：{rel}" if rel else ""))
 
     mine = [m for m in memory if m["characterId"] == speaker["id"]]
     if mine:
@@ -92,13 +92,15 @@ def build_messages(*, speaker: dict, world: dict, scene: dict, participants: lis
     lines += ["", f"【场景】{scene.get('title', '')} · {scene.get('location', '')} · {scene.get('time', '')}",
               f"本场目标：{scene.get('goal', '')}"]
 
+    lines.append("场景边界：" + scene.get("boundary", ""))
+    lines.append("你此刻的个人目标：" + scene.get("goals", {}).get(speaker["id"], ""))
     if instruction:
         lines += ["", f"【导演指令】{instruction}"]
 
     lines += [
         "",
         "【输出格式】只输出一行，形如：（动作或神态）台词",
-        "动作放在中文圆括号里，台词紧随其后，不要加角色名，不要引号，不要解释。",
+        "只演自己，可以拒绝、只做动作或（沉默）。只写旁人可见的动作，放在中文圆括号里，台词可省略，不要加角色名，不要引号，不要解释。",
         "保持这个人的语言指纹：句长、口头禅、语气词都要像他，不要写成通用助手腔。",
     ]
 
